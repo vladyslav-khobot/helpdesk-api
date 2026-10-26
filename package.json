@@ -1,0 +1,22 @@
+{
+  "name": "helpdesk-api",
+  "version": "1.0.0",
+  "description": "Backend API for a team support platform. Built with TypeScript, Node.js and PostgreSQL.",
+  "main": "index.js",
+  "scripts": {
+    "start": "node --env-file=.env src/main.ts",
+    "check-types": "tsc --noEmit"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vladyslav-khobot/helpdesk-api.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "typescript": "^7.0.2"
+  }
+}
