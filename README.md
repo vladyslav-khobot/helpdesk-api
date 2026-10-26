@@ -17,3 +17,22 @@ You can use the `npm run check-types` script to check your changes for the TypeS
 #### Environment variables
 - APP_NAME: your app name
 - APP_ENV: current execution environment (`development`, `rc`, `prod`)
+
+### API Endpoints
+
+#### 1. Health check
+Method: `GET`
+
+URL: `{{HOST_NAME}}/health` (f.e. `http://127.0.0.1:3000/health`)
+
+Response: 200, `JSON`
+
+Response example:
+```
+{
+  "status": "ok",
+  "service": "helpdesk-api"
+}
+```
+
+Testing: `curl -i http://127.0.0.1:3000/health`
