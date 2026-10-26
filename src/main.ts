@@ -1,4 +1,5 @@
 import process from 'node:process';
+import express from 'express';
 
 interface IAppInfo {
   name: string;
@@ -31,3 +32,17 @@ const message = Object.entries(getAppInfo()).reduce((res, [key, value]) => {
   return `${res}\n${keyTitles[key as keyof IAppInfo]}: ${value}`.trim();
 }, '');
 console.log(message);
+
+const app = express();
+
+app.get('/health', (_, res) => {
+  const appInfo = getAppInfo();
+  res.status(200).json({
+    status: 'ok',
+    service: appInfo.name,
+  });
+});
+
+app.listen(3000, '127.0.0.1', err => {
+  if (err) throw err;
+});
