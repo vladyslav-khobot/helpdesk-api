@@ -23,7 +23,7 @@ const getAppInfo = (): IAppInfo => {
     name: appName,
     environment: appEnv,
     nodeVersion: process.version,
-    pid: process.pid.toString(),
+    pid: process.pid,
   };
 };
 
