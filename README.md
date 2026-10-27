@@ -27,7 +27,7 @@ URL: `{{HOST_NAME}}/health` (f.e. `http://127.0.0.1:3000/health`)
 
 Response: 200, `JSON`
 
-Response example:
+Example:
 ```
 {
   "status": "ok",
@@ -36,6 +36,62 @@ Response example:
 ```
 
 Testing: `curl -i http://127.0.0.1:3000/health`
+
+#### 2. Tickets list
+Method: `GET`
+
+URL: `{{HOST_NAME}}/tickets` (f.e. `http://127.0.0.1:3000/tickets`)
+
+Response: 200, `JSON`
+
+Example:
+```
+{
+  "data": [
+    {
+      "id": "string",
+      "title": "string",
+      "description": "string",
+      "status": "string" // open | in_progress | closed
+    }
+  ]
+}
+```
+
+Testing: `curl -i http://127.0.0.1:3000/tickets`
+
+#### 3. Ticket
+Method: `GET`
+
+URL: `{{HOST_NAME}}/tickets/:id` (f.e. `http://127.0.0.1:3000/tickets/1`)
+
+Response: 200, `JSON`
+
+Example:
+```
+{
+  "data": {
+    "id": "string",
+    "title": "string",
+    "description": "string",
+    "status": "string" // open | in_progress | closed
+  }
+}
+```
+
+Response: 404, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "TICKET_NOT_FOUND",
+    "message": "Ticket not found"
+  }
+}
+```
+
+Testing: `curl -i http://127.0.0.1:3000/tickets/1`
 
 ### Logging and unknown requests processing
 Every API call is logged in the next format: `[METHOD] /route`.
