@@ -1,5 +1,6 @@
 import process from 'node:process';
 import express from 'express';
+import type { ErrorRequestHandler } from 'express';
 import { randomUUID } from 'node:crypto';
 
 interface IAppInfo {
@@ -85,6 +86,68 @@ const validateTicketData = (data: unknown): ICreateTicketData | null => {
   };
 };
 
+interface IError {
+  error: {
+    code: string;
+    message: string;
+  };
+}
+
+const errorHandler: ErrorRequestHandler = (err: unknown, _req, res, next) => {
+  if (res.headersSent) {
+    next(err);
+    return;
+  }
+
+  console.error(err);
+
+  const internalError: IError = {
+    error: {
+      code: 'INTERNAL_ERROR',
+      message: 'Internal server error',
+    },
+  };
+
+  if (typeof err !== 'object' || !err) {
+    res.status(500).json(internalError);
+    return;
+  }
+
+  if ('type' in err && typeof err.type === 'string' && err.type === 'entity.parse.failed') {
+    res.status(400).json({
+      error: {
+        code: 'INVALID_JSON',
+        message: 'Request body must be a valid JSON object or array',
+      },
+    } satisfies IError);
+    return;
+  }
+
+  if ('status' in err && typeof err.status === 'number' && Number.isInteger(err.status)) {
+    if (err.status === 413) {
+      res.status(err.status).json({
+        error: {
+          code: 'PAYLOAD_TOO_LARGE',
+          message: 'Request body is too large',
+        }
+      } satisfies IError);
+      return;
+    }
+
+    if (err.status >= 400 && err.status < 500) {
+      res.status(err.status).json({
+        error: {
+          code: 'REQUEST_ERROR',
+          message: 'Request could not be processed',
+        }
+      } satisfies IError);
+      return;
+    }
+  }
+
+  res.status(500).json(internalError);
+};
+
 const app = express();
 
 app.use((req, _res, next) => {
@@ -114,7 +177,7 @@ app.get('/tickets/:id', (req, res) => {
         code: 'TICKET_NOT_FOUND',
         message: 'Ticket not found',
       },
-    });
+    } satisfies IError);
 
     return;
   }
@@ -131,7 +194,7 @@ app.post('/tickets', (req, res) => {
         code: 'VALIDATION_ERROR',
         message: 'Title and description must be non-empty strings',
       },
-    });
+    } satisfies IError);
     return;
   }
 
@@ -153,8 +216,10 @@ app.use((_req, res) => {
       code: 'NOT_FOUND',
       message: 'Route not found',
     },
-  });
+  } satisfies IError);
 });
+
+app.use(errorHandler);
 
 app.listen(3000, '127.0.0.1', err => {
   if (err) throw err;

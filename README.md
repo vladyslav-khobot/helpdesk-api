@@ -174,3 +174,28 @@ If an endpoint with the passed URL doesn't exist, the service will return `404` 
   }
 }
 ```
+
+### Errors
+The service returns errors in the next format:
+```
+{
+  "error": {
+    "code": "ERROR_CODE",
+    "message": "Error message"
+  }
+}
+```
+
+General statuses and codes are described in the table:
+
+|Status|Code|Message|
+|------|----|-----|
+|400|INVALID_JSON|Request body must be a valid JSON object or array|
+|413|PAYLOAD_TOO_LARGE|Request body is too large|
+|400-499 (excluding 413)|REQUEST_ERROR|Request could not be processed|
+|500|INTERNAL_ERROR|Internal server error|
+
+There are other codes that are not covered by the general handler and have their own ones:
+- VALIDATION_ERROR
+- TICKET_NOT_FOUND
+- NOT_FOUND
