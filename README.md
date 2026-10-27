@@ -18,6 +18,14 @@ You can use the `npm run check-types` script to check your changes for the TypeS
 - APP_NAME: your app name
 - APP_ENV: current execution environment (`development`, `rc`, `prod`)
 
+### Ticket format
+
+- id: uuid string, example: `f47ac10b-58cc-4372-a567-0e02b2c3d479`;
+- title: string;
+- description: string;
+- status: string, available values: `open | in_progress | closed`.
+
+
 ### API Endpoints
 
 #### 1. Health check
@@ -52,7 +60,7 @@ Example:
       "id": "string",
       "title": "string",
       "description": "string",
-      "status": "string" // open | in_progress | closed
+      "status": "open"
     }
   ]
 }
@@ -74,7 +82,7 @@ Example:
     "id": "string",
     "title": "string",
     "description": "string",
-    "status": "string" // open | in_progress | closed
+    "status": "open"
   }
 }
 ```
@@ -92,6 +100,66 @@ Example:
 ```
 
 Testing: `curl -i http://127.0.0.1:3000/tickets/1`
+
+#### 4. Create a ticket
+Method: `POST`
+
+URL: `{{HOST_NAME}}/tickets` (f.e. `http://127.0.0.1:3000/tickets`)
+
+Body (`JSON`)
+A JSON object with fields:
+- title (required);
+- description (required).
+
+Example:
+```
+{
+  "title": "string",
+  "description": "string"
+}
+```
+
+Response: 201, `JSON`
+
+Example:
+```
+Headers:
+Location: /tickets/<id>
+
+Response:
+{
+  "data": {
+    "id": "string",
+    "title": "string",
+    "description": "string",
+    "status": "open"
+  }
+}
+```
+
+Response: 400, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Title and description must be non-empty strings"
+  }
+}
+```
+
+Testing:
+```
+curl -i -X POST http://127.0.0.1:3000/tickets \
+  -H 'Content-Type: application/json' \
+  -d '{"title":"string","description":"string"}'
+```
+
+Notes:
+- the new ticket will be available by `/tickets/:id` route;
+- body values will be validated and trimmed before the ticket creation;
+- if one or more body fields are invalid - request will return `400` status.
 
 ### Logging and unknown requests processing
 Every API call is logged in the next format: `[METHOD] /route`.

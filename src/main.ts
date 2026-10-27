@@ -1,5 +1,6 @@
 import process from 'node:process';
 import express from 'express';
+import { randomUUID } from 'node:crypto';
 
 interface IAppInfo {
   name: string;
@@ -40,6 +41,11 @@ interface ITicket {
   status: 'open' | 'in_progress' | 'closed';
 }
 
+interface ICreateTicketData {
+  title: string;
+  description: string;
+}
+
 const tickets: ITicket[] = [
   {
     id: '1',
@@ -55,12 +61,38 @@ const tickets: ITicket[] = [
   },
 ];
 
+const validateTicketData = (data: unknown): ICreateTicketData | null => {
+  if (!data
+    || typeof data !== 'object'
+    || !('title' in data)
+    || typeof data.title !== 'string'
+    || !('description' in data)
+    || typeof data.description !== 'string'
+  ) {
+    return null;
+  }
+
+  const trimmedTitle = data.title.trim();
+  const trimmedDescription = data.description.trim();
+
+  if (!trimmedTitle || !trimmedDescription) {
+    return null;
+  }
+
+  return {
+    title: trimmedTitle,
+    description: trimmedDescription,
+  };
+};
+
 const app = express();
 
 app.use((req, _res, next) => {
   console.log(`${req.method} ${req.path}`);
   next();
 });
+
+app.use(express.json());
 
 app.get('/health', (_, res) => {
   const appInfo = getAppInfo();
@@ -88,7 +120,32 @@ app.get('/tickets/:id', (req, res) => {
   }
 
   res.status(200).json({ data: ticket });
-})
+});
+
+app.post('/tickets', (req, res) => {
+  const ticketData: unknown = req.body;
+  const validData = validateTicketData(ticketData);
+  if (!validData) {
+    res.status(400).json({
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: 'Title and description must be non-empty strings',
+      },
+    });
+    return;
+  }
+
+  const newTicket: ITicket = {
+    id: randomUUID(),
+    title: validData.title,
+    description: validData.description,
+    status: 'open',
+  };
+
+  tickets.push(newTicket);
+
+  res.status(201).location(`/tickets/${newTicket.id}`).json({ data: newTicket });
+});
 
 app.use((_req, res) => {
   res.status(404).json({
