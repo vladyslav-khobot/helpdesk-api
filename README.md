@@ -36,3 +36,17 @@ Response example:
 ```
 
 Testing: `curl -i http://127.0.0.1:3000/health`
+
+### Logging and unknown requests processing
+Every API call is logged in the next format: `[METHOD] /route`.
+For example: `GET /health`.
+
+If an endpoint with the passed URL doesn't exist, the service will return `404` status with the next response:
+```
+{
+  "error": {
+    "code": "NOT_FOUND",
+    "message": "Route not found"
+  }
+}
+```
