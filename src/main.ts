@@ -33,6 +33,28 @@ const message = Object.entries(getAppInfo()).reduce((res, [key, value]) => {
 }, '');
 console.log(message);
 
+interface ITicket {
+  id: string;
+  title: string;
+  description: string;
+  status: 'open' | 'in_progress' | 'closed';
+}
+
+const tickets: ITicket[] = [
+  {
+    id: '1',
+    title: 'Sign up error',
+    description: 'User cannot be signed up',
+    status: 'open',
+  },
+  {
+    id: '2',
+    title: 'App crashing',
+    description: 'Android app crashing',
+    status: 'in_progress',
+  },
+];
+
 const app = express();
 
 app.use((req, _res, next) => {
@@ -47,6 +69,26 @@ app.get('/health', (_, res) => {
     service: appInfo.name,
   });
 });
+
+app.get('/tickets', (_, res) => {
+  res.status(200).json({ data: tickets });
+});
+
+app.get('/tickets/:id', (req, res) => {
+  const ticket = tickets.find(({ id }) => id === req.params.id);
+  if (!ticket) {
+    res.status(404).json({
+      error: {
+        code: 'TICKET_NOT_FOUND',
+        message: 'Ticket not found',
+      },
+    });
+
+    return;
+  }
+
+  res.status(200).json({ data: ticket });
+})
 
 app.use((_req, res) => {
   res.status(404).json({
