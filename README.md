@@ -12,7 +12,9 @@
 - run `npm run start`
 
 ### Development
-You can use the `npm run check-types` script to check your changes for the TypeScript errors.
+- Use the `npm run check-types` script to check your changes for the TypeScript errors.
+- Use the `npm run lint` script to check your changes for ESLint errors.
+- Use the `npm run lint:fix` script to check your changes for ESLint errors and fix errors automatically (where possible).
 
 #### Environment variables
 - APP_NAME: your app name
