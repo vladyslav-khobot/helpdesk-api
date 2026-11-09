@@ -24,3 +24,18 @@ jobs:
         run: npm ci
       - name: Check types
         run: npm run check-types
+
+  lint:
+    name: ESLint check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '26.10.0'
+      - name: Install dependencies
+        run: npm ci
+      - name: Check linters
+        run: npm run lint
