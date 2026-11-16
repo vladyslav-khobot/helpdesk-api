@@ -19,6 +19,15 @@
 #### Environment variables
 - APP_NAME: your app name
 - APP_ENV: current execution environment (`development`, `rc`, `prod`)
+- PORT: port which server will listen to
+
+##### Runtime errors
+If one of required environment variables is passed with invalid value - application won't run and will throw the error with the issue description. For example:
+```
+Error: App start error.
+...
+[cause]: [ { field: 'PORT', message: 'Port must be an integer value.' } ]
+```
 
 ### Ticket format
 
@@ -146,7 +155,10 @@ Example:
 {
   "error": {
     "code": "VALIDATION_ERROR",
-    "message": "Title and description must be non-empty strings"
+    "message": "Request body is invalid",
+    "details": [
+      { "field": "title", "message": "Title is required" }
+    ]
   }
 }
 ```

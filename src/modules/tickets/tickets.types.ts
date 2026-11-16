@@ -1,3 +1,5 @@
+import type { TCreateTicketData } from './tickets.validation.ts';
+
 interface ITicket {
   id: string;
   title: string;
@@ -5,12 +7,7 @@ interface ITicket {
   status: 'open' | 'in_progress' | 'closed';
 }
 
-interface ICreateTicketData {
-  title: string;
-  description: string;
-}
-
 export type {
   ITicket,
-  ICreateTicketData,
+  TCreateTicketData,
 };

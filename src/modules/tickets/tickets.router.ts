@@ -1,6 +1,7 @@
 import { Router } from 'express';
 
-import type { IError } from '#shared/types.ts';
+import type { IError, IValidationError } from '#shared/types.ts';
+import { getValidationErrorDetails } from '#utils/validation.ts';
 
 import { addTicket, getTicketByID, getTickets } from './tickets.store.ts';
 import { validateTicketData } from './tickets.validation.ts';
@@ -28,19 +29,19 @@ ticketsRouter.get('/:id', (req, res) => {
 });
 
 ticketsRouter.post('/', (req, res) => {
-  const ticketData: unknown = req.body;
-  const validData = validateTicketData(ticketData);
-  if (!validData) {
+  const { data, error } = validateTicketData(req.body);
+  if (error) {
     res.status(400).json({
       error: {
         code: 'VALIDATION_ERROR',
-        message: 'Title and description must be non-empty strings',
+        message: 'Request body is invalid',
+        details: getValidationErrorDetails(error),
       },
-    } satisfies IError);
+    } satisfies IValidationError);
     return;
   }
 
-  const newTicket = addTicket(validData);
+  const newTicket = addTicket(data);
 
   res
     .status(201)

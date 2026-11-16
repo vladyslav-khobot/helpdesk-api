@@ -1,25 +1,16 @@
-import type { ICreateTicketData } from './tickets.types.ts';
+import type { ZodSafeParseResult } from 'zod';
+import * as z from 'zod';
 
-export const validateTicketData = (data: unknown): ICreateTicketData | null => {
-  if (!data
-    || typeof data !== 'object'
-    || !('title' in data)
-    || typeof data.title !== 'string'
-    || !('description' in data)
-    || typeof data.description !== 'string'
-  ) {
-    return null;
-  }
+const ticketSchema = z.object({
+  title: z.string('Title is required').trim().min(1),
+  description: z.string('Description is required').trim().min(1),
+}, 'Request must be a valid JSON object.');
 
-  const trimmedTitle = data.title.trim();
-  const trimmedDescription = data.description.trim();
+type TCreateTicketData = z.infer<typeof ticketSchema>;
 
-  if (!trimmedTitle || !trimmedDescription) {
-    return null;
-  }
-
-  return {
-    title: trimmedTitle,
-    description: trimmedDescription,
-  };
+const validateTicketData = (data: unknown): ZodSafeParseResult<TCreateTicketData> => {
+  return ticketSchema.safeParse(data);
 };
+
+export type { TCreateTicketData };
+export { validateTicketData };

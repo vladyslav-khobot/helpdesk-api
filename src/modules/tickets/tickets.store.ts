@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import type { ICreateTicketData, ITicket } from './tickets.types.ts';
+import type { TCreateTicketData, ITicket } from './tickets.types.ts';
 
 const tickets: ITicket[] = [
   {
@@ -23,7 +23,7 @@ export const getTicketByID = (id: string): ITicket | null => {
   return tickets.find((item) => item.id === id) || null;
 };
 
-export const addTicket = (data: ICreateTicketData): ITicket => {
+export const addTicket = (data: TCreateTicketData): ITicket => {
   const newTicket: ITicket = {
     id: randomUUID(),
     title: data.title,
