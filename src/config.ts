@@ -1,4 +1,38 @@
 import process from 'node:process';
+import * as z from 'zod';
 
-export const appName: string = process.env.APP_NAME || 'helpdesk-api';
-export const appEnv: string = process.env.APP_ENV || 'development';
+import { getValidationErrorDetails } from '#utils/validation.ts';
+
+const configSchema = z
+  .object({
+    APP_NAME: z
+      .string('App name cannot be empty.')
+      .trim()
+      .min(1)
+      .default('helpdesk-api'),
+    APP_ENV: z
+      .enum(['development', 'rc', 'prod'], 'Environment can be one of the values: development, prod, rc.')
+      .default('development'),
+    PORT: z
+      .coerce
+      .number('Port must be a number.')
+      .min(1, 'Port cannot be less than 1.')
+      .max(65535, 'Port cannot be more than 65535.')
+      .int('Port must be an integer value.')
+      .default(3000),
+  })
+  .transform(env => ({
+    appName: env.APP_NAME,
+    appEnv: env.APP_ENV,
+    port: env.PORT,
+  }));
+
+const { data, error } = configSchema.safeParse(process.env);
+
+if (error) {
+  const errorDetails = getValidationErrorDetails(error);
+  throw new Error('App start error.', { cause: errorDetails });
+}
+
+const config = data;
+export { config };

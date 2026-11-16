@@ -1,11 +1,11 @@
-import { appEnv, appName } from '#config.ts';
+import { config } from '#config.ts';
 import type { IAppInfo } from '#shared/types.ts';
 
 export const getAppInfo = (): IAppInfo => {
 
   return {
-    name: appName,
-    environment: appEnv,
+    name: config.appName,
+    environment: config.appEnv,
     nodeVersion: process.version,
     pid: process.pid,
   };

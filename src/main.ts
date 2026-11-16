@@ -1,4 +1,5 @@
 import { app } from './app.ts';
+import { config } from './config.ts';
 import type { IAppInfo } from './shared/types.ts';
 import { getAppInfo } from './utils/app.ts';
 
@@ -14,6 +15,6 @@ const message = Object.entries(getAppInfo()).reduce((res, [key, value]) => {
 }, '');
 console.log(message);
 
-app.listen(3000, '127.0.0.1', err => {
+app.listen(config.port, '127.0.0.1', err => {
   if (err) throw err;
 });
