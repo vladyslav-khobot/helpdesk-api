@@ -11,7 +11,10 @@
     "db:up": "docker compose up -d --wait",
     "db:logs": "docker compose logs -f db",
     "db:stop": "docker compose stop",
-    "db:psql": "docker compose exec db sh -c 'psql -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\"'"
+    "db:psql": "docker compose exec db sh -c 'psql -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\"'",
+    "db:schema": "docker compose exec -T db sh -c 'psql -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" -v ON_ERROR_STOP=1' < db/schema.sql",
+    "db:seed": "docker compose exec -T db sh -c 'psql -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" -v ON_ERROR_STOP=1' < db/seed.sql",
+    "db:reset": "npm run db:schema && npm run db:seed"
   },
   "repository": {
     "type": "git",
