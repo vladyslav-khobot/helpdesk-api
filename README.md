@@ -42,6 +42,9 @@ The application uses PostgreSQL and Docker containers to work with database. To 
 - `npm run db:up` - starts the Docker containers and open the connection port for the database.
 - `npm run db:stop` - closes the connection and stop containers.
 - `npm run db:psql` - allows to enter the database and operate with its tables in terminal.
+- `npm run db:schema` - recreates the `tickets` table (**DANGER**: removes all data).
+- `npm run db:seed` - fills the `tickets` table with mock rows for testing purposes.
+- `npm run db:reset` - combines 2 previous scripts (**DANGER**: removes all data).
 
 **Important**: Docker uses credentials that were passed from environment variables when the volume was created for the first time.
 If you would like to update one of `POSTGRES_` variables after the docker volume was created - you have to either update them in database manually as well, or remove volumes and recreate the containers.
