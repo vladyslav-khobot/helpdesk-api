@@ -7,7 +7,11 @@
     "start": "node --env-file=.env src/main.ts",
     "check-types": "tsc --noEmit",
     "lint": "eslint .",
-    "lint:fix": "eslint . --fix"
+    "lint:fix": "eslint . --fix",
+    "db:up": "docker compose up -d --wait",
+    "db:logs": "docker compose logs -f db",
+    "db:stop": "docker compose stop",
+    "db:psql": "docker compose exec db sh -c 'psql -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\"'"
   },
   "repository": {
     "type": "git",
