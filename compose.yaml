@@ -1,0 +1,19 @@
+services:
+  db:
+    image: postgres:18.7
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?Postgres user is not defined}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Postgres password is not defined}
+      POSTGRES_DB: ${POSTGRES_DB:?Postgres database name is not defined}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d $${POSTGRES_DB} -U $${POSTGRES_USER}"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+
+volumes:
+  db-data:

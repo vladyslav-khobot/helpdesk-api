@@ -29,6 +29,27 @@ Error: App start error.
 [cause]: [ { field: 'PORT', message: 'Port must be an integer value.' } ]
 ```
 
+### Database
+The application uses PostgreSQL and Docker containers to work with database. To run the connection you have to fill the environment variables and have installed Docker, and Docker Compose.
+
+#### Environment variables
+- POSTGRES_USER: database username
+- POSTGRES_PASSWORD: database user password
+- POSTGRES_DB: database name
+- POSTGRES_PORT: database connection port (5432 by default)
+
+#### Scripts to work with database
+- `npm run db:up` - starts the Docker containers and open the connection port for the database.
+- `npm run db:stop` - closes the connection and stop containers.
+- `npm run db:psql` - allows to enter the database and operate with its tables in terminal.
+
+**Important**: Docker uses credentials that were passed from environment variables when the volume was created for the first time.
+If you would like to update one of `POSTGRES_` variables after the docker volume was created - you have to either update them in database manually as well, or remove volumes and recreate the containers.
+
+#### Scripts for database reset
+`docker compose down` - removes all containers.
+`docker compose down -v` - removes all containers **and all related data, including tables**.
+
 ### Ticket format
 
 - id: uuid string, example: `f47ac10b-58cc-4372-a567-0e02b2c3d479`;
