@@ -20,11 +20,14 @@ const configSchema = z
       .max(65535, 'Port cannot be more than 65535.')
       .int('Port must be an integer value.')
       .default(3000),
+    DATABASE_URL: z
+      .url({ protocol: /^postgres(ql)?$/, error: 'Database URL should be a valid Postgres connection string.' }),
   })
   .transform(env => ({
     appName: env.APP_NAME,
     appEnv: env.APP_ENV,
     port: env.PORT,
+    databaseURL: env.DATABASE_URL,
   }));
 
 const { data, error } = configSchema.safeParse(process.env);

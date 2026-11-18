@@ -11,6 +11,8 @@
 - create `.env` file in the root project folder and fill the variables. See `.env.example` as a sample
 - run `npm run start`
 
+---
+
 ### Development
 - Use the `npm run check-types` script to check your changes for the TypeScript errors.
 - Use the `npm run lint` script to check your changes for ESLint errors.
@@ -29,6 +31,8 @@ Error: App start error.
 [cause]: [ { field: 'PORT', message: 'Port must be an integer value.' } ]
 ```
 
+---
+
 ### Database
 The application uses PostgreSQL and Docker containers to work with database. To run the connection you have to fill the environment variables and have installed Docker, and Docker Compose.
 
@@ -37,6 +41,7 @@ The application uses PostgreSQL and Docker containers to work with database. To 
 - POSTGRES_PASSWORD: database user password
 - POSTGRES_DB: database name
 - POSTGRES_PORT: database connection port (5432 by default)
+- DATABASE_URL: database connection URL
 
 #### Scripts to work with database
 - `npm run db:up` - starts the Docker containers and open the connection port for the database.
@@ -53,6 +58,14 @@ If you would like to update one of `POSTGRES_` variables after the docker volume
 `docker compose down` - removes all containers.
 `docker compose down -v` - removes all containers **and all related data, including tables**.
 
+#### First run
+For the first application run, you have to call the next scripts to up connection and prefill the `tickets` table:
+- `npm run db:up`
+- `npm run db:reset` - recreates database based on schema and seeds it with mock data.
+- `npm run start`
+
+---
+
 ### Ticket format
 
 - id: uuid string, example: `f47ac10b-58cc-4372-a567-0e02b2c3d479`;
@@ -60,6 +73,7 @@ If you would like to update one of `POSTGRES_` variables after the docker volume
 - description: string;
 - status: string, available values: `open | in_progress | closed`.
 
+---
 
 ### API Endpoints
 
@@ -95,7 +109,9 @@ Example:
       "id": "string",
       "title": "string",
       "description": "string",
-      "status": "open"
+      "status": "open",
+      "createdAt": "2026-11-18T11:19:42.562Z",
+      "updatedAt": "2026-11-18T11:19:42.562Z"
     }
   ]
 }
@@ -106,7 +122,7 @@ Testing: `curl -i http://127.0.0.1:3000/tickets`
 #### 3. Ticket
 Method: `GET`
 
-URL: `{{HOST_NAME}}/tickets/:id` (f.e. `http://127.0.0.1:3000/tickets/1`)
+URL: `{{HOST_NAME}}/tickets/:id` (f.e. `http://127.0.0.1:3000/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b`)
 
 Response: 200, `JSON`
 
@@ -117,7 +133,9 @@ Example:
     "id": "string",
     "title": "string",
     "description": "string",
-    "status": "open"
+    "status": "open",
+    "createdAt": "2026-11-18T11:19:42.562Z",
+    "updatedAt": "2026-11-18T11:19:42.562Z"
   }
 }
 ```
@@ -134,7 +152,7 @@ Example:
 }
 ```
 
-Testing: `curl -i http://127.0.0.1:3000/tickets/1`
+Testing: `curl -i http://127.0.0.1:3000/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b`
 
 #### 4. Create a ticket
 Method: `POST`
@@ -167,7 +185,9 @@ Response:
     "id": "string",
     "title": "string",
     "description": "string",
-    "status": "open"
+    "status": "open",
+    "createdAt": "2026-11-18T11:19:42.562Z",
+    "updatedAt": "2026-11-18T11:19:42.562Z"
   }
 }
 ```
@@ -199,6 +219,106 @@ Notes:
 - body values will be validated and trimmed before the ticket creation;
 - if one or more body fields are invalid - request will return `400` status.
 
+#### 5. Update a ticket
+Method: `PUT`
+
+URL: `{{HOST_NAME}}/tickets/:id` (f.e. `http://127.0.0.1:3000/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b`)
+
+Body (`JSON`)
+A JSON object with fields:
+- title (required);
+- description (required);
+- status (required).
+
+Example:
+```
+{
+  "title": "string",
+  "description": "string",
+  "status": "open"
+}
+```
+
+Response: 200, `JSON`
+
+Example:
+```
+Response:
+{
+  "data": {
+    "id": "string",
+    "title": "string",
+    "description": "string",
+    "status": "open",
+    "createdAt": "2026-11-18T11:19:42.562Z",
+    "updatedAt": "2026-11-18T11:19:42.562Z"
+  }
+}
+```
+
+Response: 400, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Request body is invalid",
+    "details": [
+      { "field": "title", "message": "Title is required" }
+    ]
+  }
+}
+```
+
+Response: 404, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "TICKET_NOT_FOUND",
+    "message": "Ticket not found"
+  }
+}
+```
+
+Testing:
+```
+curl -i -X PUT http://127.0.0.1:3000/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b \
+  -H 'Content-Type: application/json' \
+  -d '{"title":"string","description":"string","status":"string"}'
+```
+
+Notes:
+- body values will be validated and trimmed before the ticket update;
+- if one or more body fields are invalid - request will return `400` status.
+
+#### 6. Delete a ticket
+Method: `DELETE`
+
+URL: `{{HOST_NAME}}/tickets/:id` (f.e. `http://127.0.0.1:3000/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b`)
+
+Response: 204, No Content
+
+Response: 404, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "TICKET_NOT_FOUND",
+    "message": "Ticket not found"
+  }
+}
+```
+
+Testing: 
+```
+curl -i -X DELETE http://127.0.0.1:3000/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b
+```
+---
+
 ### Logging and unknown requests processing
 Every API call is logged in the next format: `[METHOD] /route`.
 For example: `GET /health`.
@@ -212,6 +332,8 @@ If an endpoint with the passed URL doesn't exist, the service will return `404` 
   }
 }
 ```
+
+---
 
 ### Errors
 The service returns errors in the next format:

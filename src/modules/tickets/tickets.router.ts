@@ -1,34 +1,36 @@
 import { Router } from 'express';
 
-import type { IError, IValidationError } from '#shared/types.ts';
+import type { IValidationError } from '#shared/types.ts';
 import { getValidationErrorDetails } from '#utils/validation.ts';
 
-import { addTicket, getTicketByID, getTickets } from './tickets.store.ts';
-import { validateTicketData } from './tickets.validation.ts';
+import { getTickets, getTicketByID, createTicket, updateTicket, deleteTicket } from './tickets.repository.ts';
+import { validateTicketData, validateTicketID, validateUpdateTicketData } from './tickets.validation.ts';
+import { sendTicketNotFound } from './tickets.helpers.ts';
 
 export const ticketsRouter = Router();
 
-ticketsRouter.get('/', (_, res) => {
-  res.status(200).json({ data: getTickets() });
+ticketsRouter.get('/', async (_, res) => {
+  const data = await getTickets();
+  res.status(200).json({ data });
 });
 
-ticketsRouter.get('/:id', (req, res) => {
-  const ticket = getTicketByID(req.params.id);
-  if (!ticket) {
-    res.status(404).json({
-      error: {
-        code: 'TICKET_NOT_FOUND',
-        message: 'Ticket not found',
-      },
-    } satisfies IError);
+ticketsRouter.get('/:id', async (req, res) => {
+  const { data, error } = validateTicketID(req.params.id);
+  if (!data || error) {
+    sendTicketNotFound(res);
+    return;
+  }
 
+  const ticket = await getTicketByID(data.id);
+  if (!ticket) {
+    sendTicketNotFound(res);
     return;
   }
 
   res.status(200).json({ data: ticket });
 });
 
-ticketsRouter.post('/', (req, res) => {
+ticketsRouter.post('/', async (req, res) => {
   const { data, error } = validateTicketData(req.body);
   if (error) {
     res.status(400).json({
@@ -41,10 +43,60 @@ ticketsRouter.post('/', (req, res) => {
     return;
   }
 
-  const newTicket = addTicket(data);
+  const newTicket = await createTicket(data);
 
   res
     .status(201)
     .location(`/tickets/${newTicket.id}`)
     .json({ data: newTicket });
+});
+
+ticketsRouter.put('/:id', async (req, res) => {
+  const idValidationResult = validateTicketID(req.params.id);
+  if (!idValidationResult.data || idValidationResult.error) {
+    sendTicketNotFound(res);
+    return;
+  }
+
+  const id = idValidationResult.data.id;
+
+  const { data, error } = validateUpdateTicketData(req.body);
+  if (error) {
+    res.status(400).json({
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: 'Request body is invalid',
+        details: getValidationErrorDetails(error),
+      },
+    } satisfies IValidationError);
+    return;
+  }
+
+  const ticket = await updateTicket(id, data);
+  if (!ticket) {
+    sendTicketNotFound(res);
+    return;
+  }
+
+  res
+    .status(200)
+    .json({ data: ticket });
+});
+
+ticketsRouter.delete('/:id', async (req, res) => {
+  const idValidationResult = validateTicketID(req.params.id);
+  if (!idValidationResult.data || idValidationResult.error) {
+    sendTicketNotFound(res);
+    return;
+  }
+
+  const id = idValidationResult.data.id;
+
+  const isSucceed = await deleteTicket(id);
+  if (!isSucceed) {
+    sendTicketNotFound(res);
+    return;
+  }
+
+  res.status(204).end();
 });
