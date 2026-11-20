@@ -47,9 +47,9 @@ The application uses PostgreSQL and Docker containers to work with database. To 
 - `npm run db:up` - starts the Docker containers and open the connection port for the database.
 - `npm run db:stop` - closes the connection and stop containers.
 - `npm run db:psql` - allows to enter the database and operate with its tables in terminal.
-- `npm run db:schema` - recreates the `tickets` table (**DANGER**: removes all data).
 - `npm run db:seed` - fills the `tickets` table with mock rows for testing purposes.
-- `npm run db:reset` - combines 2 previous scripts (**DANGER**: removes all data).
+- `npm run db:migrate` - runs the `node-pg-migrate` script in the `db/migrations` folder. The exact command has to be passed manually, for example: `npm run db:migrate -- up`.
+- `npm run db:reset` - resets all applied migrations, apply all them again, and if all finished with success - seeds the `tickets` table with test rows.
 
 **Important**: Docker uses credentials that were passed from environment variables when the volume was created for the first time.
 If you would like to update one of `POSTGRES_` variables after the docker volume was created - you have to either update them in database manually as well, or remove volumes and recreate the containers.
@@ -61,7 +61,7 @@ If you would like to update one of `POSTGRES_` variables after the docker volume
 #### First run
 For the first application run, you have to call the next scripts to up connection and prefill the `tickets` table:
 - `npm run db:up`
-- `npm run db:reset` - recreates database based on schema and seeds it with mock data.
+- `npm run db:reset` - reset and apply again all migrations, and seeds the `tickets` table with mock data. **DANGER** - removes all existing tickets data!
 - `npm run start`
 
 ---
@@ -71,7 +71,8 @@ For the first application run, you have to call the next scripts to up connectio
 - id: uuid string, example: `f47ac10b-58cc-4372-a567-0e02b2c3d479`;
 - title: string;
 - description: string;
-- status: string, available values: `open | in_progress | closed`.
+- status: string, available values: `open | in_progress | closed`;
+- priority: string, available values: `low | medium | high`.
 
 ---
 
@@ -110,6 +111,7 @@ Example:
       "title": "string",
       "description": "string",
       "status": "open",
+      "priority": "medium",
       "createdAt": "2026-11-18T11:19:42.562Z",
       "updatedAt": "2026-11-18T11:19:42.562Z"
     }
@@ -134,6 +136,7 @@ Example:
     "title": "string",
     "description": "string",
     "status": "open",
+    "priority": "medium",
     "createdAt": "2026-11-18T11:19:42.562Z",
     "updatedAt": "2026-11-18T11:19:42.562Z"
   }
@@ -163,6 +166,7 @@ Body (`JSON`)
 A JSON object with fields:
 - title (required);
 - description (required).
+- priority (optional, `medium` by default).
 
 Example:
 ```
@@ -186,6 +190,7 @@ Response:
     "title": "string",
     "description": "string",
     "status": "open",
+    "priority": "medium",
     "createdAt": "2026-11-18T11:19:42.562Z",
     "updatedAt": "2026-11-18T11:19:42.562Z"
   }
@@ -235,7 +240,8 @@ Example:
 {
   "title": "string",
   "description": "string",
-  "status": "open"
+  "status": "open",
+  "priority": "medium"
 }
 ```
 
@@ -250,6 +256,7 @@ Response:
     "title": "string",
     "description": "string",
     "status": "open",
+    "priority": "medium",
     "createdAt": "2026-11-18T11:19:42.562Z",
     "updatedAt": "2026-11-18T11:19:42.562Z"
   }

@@ -20,6 +20,7 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: '26.10.0'
+          cache: 'npm'
       - name: Install dependencies
         run: npm ci
       - name: Check types
@@ -35,7 +36,42 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: '26.10.0'
+          cache: 'npm'
       - name: Install dependencies
         run: npm ci
       - name: Check linters
         run: npm run lint
+
+  check-migrations:
+    name: Migrations check
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+    services:
+      postgres:
+        image: postgres:18.7
+        env:
+          POSTGRES_PASSWORD: postgres
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+        - 5432:5432
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '26.10.0'
+          cache: 'npm'
+      - name: Install dependencies
+        run: npm ci
+      - name: Apply all migrations
+        run: npm run db:migrate -- up
+      - name: Reset all migrations
+        run: npm run db:migrate -- down 0
+      - name: Apply all migrations again
+        run: npm run db:migrate -- up
