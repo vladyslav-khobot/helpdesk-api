@@ -44,7 +44,7 @@ jobs:
     name: Migrations check
     runs-on: ubuntu-latest
     env:
-      DATABASE_URL: postgresql://vlad:helpdesk-dp-11@127.0.0.1:5432/helpdesk-db
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/helpdesk-db
     services:
       postgres:
         image: postgres:18.7
