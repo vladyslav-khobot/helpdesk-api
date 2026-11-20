@@ -6,6 +6,7 @@ export const adaptTicketFromRow = (row: ITicketRow): ITicket => {
     title: row.title,
     description: row.description,
     status: row.status,
+    priority: row.priority,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };

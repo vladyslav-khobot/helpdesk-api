@@ -6,7 +6,7 @@ import { adaptTicketFromRow, adaptTicketsFromRows } from './tickets.adapters.ts'
 export const getTickets = async (): Promise<ITicket[]> => {
   const { rows } = await pool.query<ITicketRow>(
     `
-        SELECT id, title, description, status, created_at, updated_at
+        SELECT id, title, description, status, priority, created_at, updated_at
         FROM tickets
         ORDER BY created_at DESC, id DESC
     `,
@@ -18,7 +18,7 @@ export const getTickets = async (): Promise<ITicket[]> => {
 export const getTicketByID = async (id: string): Promise<ITicket | null> => {
   const { rows } = await pool.query<ITicketRow>(
     `
-        SELECT id, title, description, status, created_at, updated_at
+        SELECT id, title, description, status, priority, created_at, updated_at
         FROM tickets
         WHERE id = $1
     `,
@@ -28,27 +28,27 @@ export const getTicketByID = async (id: string): Promise<ITicket | null> => {
   return rows.length ? adaptTicketFromRow(rows[0]) : null;
 };
 
-export const createTicket = async ({ title, description }: TCreateTicketData): Promise<ITicket> => {
+export const createTicket = async ({ title, description, priority }: TCreateTicketData): Promise<ITicket> => {
   const { rows } = await pool.query<ITicketRow>(
     `
-        INSERT INTO tickets (title, description)
-        VALUES ($1, $2)
-        RETURNING id, title, description, status, created_at, updated_at
+        INSERT INTO tickets (title, description, priority)
+        VALUES ($1, $2, $3)
+        RETURNING id, title, description, status, priority, created_at, updated_at
     `,
-    [title, description]
+    [title, description, priority]
   );
 
   return adaptTicketFromRow(rows[0]);
 };
 
-export const updateTicket = async (id: string, { title, description, status }: TUpdateTicketData): Promise<ITicket | null> => {
+export const updateTicket = async (id: string, { title, description, status, priority }: TUpdateTicketData): Promise<ITicket | null> => {
   const { rows } = await pool.query<ITicketRow>(`
         UPDATE tickets
-        SET title = $1, description = $2, status = $3, updated_at = now()
-        WHERE id = $4
-        RETURNING id, title, description, status, created_at, updated_at
+        SET title = $1, description = $2, status = $3, priority = $4, updated_at = now()
+        WHERE id = $5
+        RETURNING id, title, description, status, priority, created_at, updated_at
     `,
-    [title, description, status, id]
+    [title, description, status, priority, id]
   );
 
   return rows.length ? adaptTicketFromRow(rows[0]) : null;
