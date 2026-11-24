@@ -3,7 +3,7 @@ import { Router } from 'express';
 import type { IValidationError } from '#shared/types.ts';
 import { getValidationErrorDetails, validateID } from '#utils/validation.ts';
 
-import { connectCommentsRoutes } from './comments/comments.router.ts';
+import { ticketCommentsRouter } from './comments/comments.router.ts';
 import { getTickets, getTicketByID, createTicket, updateTicket, deleteTicket } from './tickets.repository.ts';
 import { validateCreateTicketData, validateUpdateTicketData } from './tickets.validation.ts';
 import { sendTicketNotFound } from './tickets.helpers.ts';
@@ -102,4 +102,4 @@ ticketsRouter.delete('/:id', async (req, res) => {
   res.status(204).end();
 });
 
-connectCommentsRoutes(ticketsRouter);
+ticketsRouter.use('/:ticketID/comments', ticketCommentsRouter);

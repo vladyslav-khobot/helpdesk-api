@@ -14,8 +14,18 @@ interface IComment {
   createdAt: Date;
 }
 
+interface ICommentRequestParams {
+  ticketID: string;
+}
+
+interface ICommentDeleteRequestParams extends ICommentRequestParams {
+  id: string;
+}
+
 export type {
   ICommentRow,
   IComment,
   TCreateCommentData,
+  ICommentRequestParams,
+  ICommentDeleteRequestParams,
 }
