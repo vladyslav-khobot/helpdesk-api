@@ -1,14 +1,23 @@
 import { pool } from '#db/pool.ts';
 
-import type { ITicket, ITicketRow, TCreateTicketData, TUpdateTicketData } from './tickets.types.ts';
+import type {
+  ITicket,
+  ITicketListItem,
+  ITicketListItemRow,
+  ITicketRow,
+  TCreateTicketData,
+  TUpdateTicketData
+} from './tickets.types.ts';
 import { adaptTicketFromRow, adaptTicketsFromRows } from './tickets.adapters.ts';
 
-export const getTickets = async (): Promise<ITicket[]> => {
-  const { rows } = await pool.query<ITicketRow>(
+export const getTickets = async (): Promise<ITicketListItem[]> => {
+  const { rows } = await pool.query<ITicketListItemRow>(
     `
-        SELECT id, title, description, status, priority, created_at, updated_at
-        FROM tickets
-        ORDER BY created_at DESC, id DESC
+        SELECT t.id, t.title, t.description, t.status, t.priority, t.created_at, t.updated_at, COUNT(c.id) AS comments_count
+        FROM tickets t
+        LEFT JOIN ticket_comments c ON t.id = c.ticket_id
+        GROUP BY t.id
+        ORDER BY t.created_at DESC, t.id DESC
     `,
   );
 

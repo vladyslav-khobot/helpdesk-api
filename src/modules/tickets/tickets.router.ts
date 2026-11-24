@@ -1,10 +1,11 @@
 import { Router } from 'express';
 
 import type { IValidationError } from '#shared/types.ts';
-import { getValidationErrorDetails } from '#utils/validation.ts';
+import { getValidationErrorDetails, validateID } from '#utils/validation.ts';
 
+import { connectCommentsRoutes } from './comments/comments.router.ts';
 import { getTickets, getTicketByID, createTicket, updateTicket, deleteTicket } from './tickets.repository.ts';
-import { validateTicketData, validateTicketID, validateUpdateTicketData } from './tickets.validation.ts';
+import { validateCreateTicketData, validateUpdateTicketData } from './tickets.validation.ts';
 import { sendTicketNotFound } from './tickets.helpers.ts';
 
 export const ticketsRouter = Router();
@@ -15,7 +16,7 @@ ticketsRouter.get('/', async (_, res) => {
 });
 
 ticketsRouter.get('/:id', async (req, res) => {
-  const { data, error } = validateTicketID(req.params.id);
+  const { data, error } = validateID(req.params.id);
   if (!data || error) {
     sendTicketNotFound(res);
     return;
@@ -31,7 +32,7 @@ ticketsRouter.get('/:id', async (req, res) => {
 });
 
 ticketsRouter.post('/', async (req, res) => {
-  const { data, error } = validateTicketData(req.body);
+  const { data, error } = validateCreateTicketData(req.body);
   if (error) {
     res.status(400).json({
       error: {
@@ -52,7 +53,7 @@ ticketsRouter.post('/', async (req, res) => {
 });
 
 ticketsRouter.put('/:id', async (req, res) => {
-  const idValidationResult = validateTicketID(req.params.id);
+  const idValidationResult = validateID(req.params.id);
   if (!idValidationResult.data || idValidationResult.error) {
     sendTicketNotFound(res);
     return;
@@ -84,7 +85,7 @@ ticketsRouter.put('/:id', async (req, res) => {
 });
 
 ticketsRouter.delete('/:id', async (req, res) => {
-  const idValidationResult = validateTicketID(req.params.id);
+  const idValidationResult = validateID(req.params.id);
   if (!idValidationResult.data || idValidationResult.error) {
     sendTicketNotFound(res);
     return;
@@ -100,3 +101,5 @@ ticketsRouter.delete('/:id', async (req, res) => {
 
   res.status(204).end();
 });
+
+connectCommentsRoutes(ticketsRouter);

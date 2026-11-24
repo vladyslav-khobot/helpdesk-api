@@ -73,6 +73,15 @@ For the first application run, you have to call the next scripts to up connectio
 - description: string;
 - status: string, available values: `open | in_progress | closed`;
 - priority: string, available values: `low | medium | high`.
+- createdAt: date string;
+- updatedAt: date string.
+
+### Ticket comment format
+
+- id: uuid string, example: `f47ac10b-58cc-4372-a567-0e02b2c3d479`;
+- ticketId: uuid string, example: `f34dc10b-58cc-4372-a567-0e02b2c3d479`;
+- body: string;
+- createdAt: date string.
 
 ---
 
@@ -112,12 +121,15 @@ Example:
       "description": "string",
       "status": "open",
       "priority": "medium",
+      "commentsCount": 3,
       "createdAt": "2026-11-18T11:19:42.562Z",
       "updatedAt": "2026-11-18T11:19:42.562Z"
     }
   ]
 }
 ```
+
+Note: ticket item has aggregated `commentsCount` field. It's returned for the `list` endpoint only.
 
 Testing: `curl -i http://127.0.0.1:3000/tickets`
 
@@ -324,6 +336,143 @@ Testing:
 ```
 curl -i -X DELETE http://127.0.0.1:3000/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b
 ```
+---
+#### 7. Ticket comments
+Method: `GET`
+
+URL: `{{HOST_NAME}}/tickets/:id/comments` (f.e. `http://127.0.0.1:3000/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b/comments`)
+
+Response: 200, `JSON`
+
+Example:
+```
+{
+  "data": [
+    {
+      "id": "string",
+      "ticketId": "string",
+      "body": "string",
+      "createdAt": "2026-11-18T11:19:42.562Z"
+    }
+  ]
+}
+```
+
+Response: 404, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "TICKET_NOT_FOUND",
+    "message": "Ticket not found"
+  }
+}
+```
+
+Testing: `curl -i http://127.0.0.1:3000/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b/comments`
+
+#### 8. Create a ticket comment
+Method: `POST`
+
+URL: `{{HOST_NAME}}/tickets/:id/comments` (f.e. `http://127.0.0.1:3000/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b/comments`)
+
+Body (`JSON`)
+A JSON object with fields:
+- body (required).
+
+Example:
+```
+{
+  "body": "string"
+}
+```
+
+Response: 201, `JSON`
+
+Example:
+```
+{
+  "data": {
+    "id": "string",
+    "ticketId": "string",
+    "body": "string",
+    "createdAt": "2026-11-18T11:19:42.562Z"
+  }
+}
+```
+
+Response: 400, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Request body is invalid",
+    "details": [
+      { "field": "body", "message": "Comment body is required" }
+    ]
+  }
+}
+```
+
+Response: 404, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "TICKET_NOT_FOUND",
+    "message": "Ticket not found"
+  }
+}
+```
+
+Testing:
+```
+curl -i -X POST http://127.0.0.1:3000/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b/comments \
+  -H 'Content-Type: application/json' \
+  -d '{"body":"string"}'
+```
+
+Notes:
+- body values will be validated and trimmed before the comment creation;
+- if fields are invalid - request will return `400` status.
+
+#### 9. Delete a ticket comment
+Method: `DELETE`
+
+URL: `{{HOST_NAME}}/tickets/:id/comments/:commentId` (f.e. `http://127.0.0.1:3000/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b/comments/04f1ee62-4ee5-7b74-8b7a-fbca80babe43`)
+
+Response: 204, No Content
+
+Response: 404, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "TICKET_NOT_FOUND",
+    "message": "Ticket not found"
+  }
+}
+```
+
+```
+{
+  "error": {
+    "code": "TICKET_COMMENT_NOT_FOUND",
+    "message": "Ticket comment not found"
+  }
+}
+```
+
+Testing:
+```
+curl -i -X DELETE http://127.0.0.1:3000/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b/comments/04f1ee62-4ee5-7b74-8b7a-fbca80babe43
+```
+
 ---
 
 ### Logging and unknown requests processing
