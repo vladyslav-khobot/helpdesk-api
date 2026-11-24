@@ -30,16 +30,9 @@ const createTicketSchema = z.object({
 
 type TCreateTicketData = z.infer<typeof createTicketSchema>;
 
-const validateTicketData = (data: unknown): ZodSafeParseResult<TCreateTicketData> => {
+const validateCreateTicketData = (data: unknown): ZodSafeParseResult<TCreateTicketData> => {
   return createTicketSchema.safeParse(data);
 };
-
-// ticket ID
-const ticketIDSchema = z.object({
-  id: z.uuid(),
-});
-
-const validateTicketID = (id: string) => ticketIDSchema.safeParse({ id });
 
 // update ticket
 const updateTicketSchema = createTicketSchema.extend({
@@ -54,4 +47,4 @@ const validateUpdateTicketData = (data:unknown): ZodSafeParseResult<TUpdateTicke
 };
 
 export type { TTicketStatus, TTicketPriority, TCreateTicketData, TUpdateTicketData };
-export { validateTicketData, validateTicketID, validateUpdateTicketData };
+export { validateCreateTicketData, validateUpdateTicketData };

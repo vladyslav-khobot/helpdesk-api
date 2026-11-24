@@ -10,6 +10,10 @@ interface ITicketRow {
   updated_at: Date;
 }
 
+interface ITicketListItemRow extends ITicketRow {
+  comments_count: string;
+}
+
 interface ITicket {
   id: string;
   title: string;
@@ -20,9 +24,15 @@ interface ITicket {
   updatedAt: Date;
 }
 
+interface ITicketListItem extends ITicket {
+  commentsCount: number;
+}
+
 export type {
   ITicketRow,
+  ITicketListItemRow,
   ITicket,
+  ITicketListItem,
   TCreateTicketData,
   TUpdateTicketData,
 };

@@ -1,4 +1,4 @@
-import type { ITicket, ITicketRow } from './tickets.types.ts';
+import type { ITicket, ITicketListItem, ITicketListItemRow, ITicketRow } from './tickets.types.ts';
 
 export const adaptTicketFromRow = (row: ITicketRow): ITicket => {
   return {
@@ -12,6 +12,15 @@ export const adaptTicketFromRow = (row: ITicketRow): ITicket => {
   };
 };
 
-export const adaptTicketsFromRows = (rows: ITicketRow[]): ITicket[] => {
-  return rows.map(row => adaptTicketFromRow(row));
+export const adaptTicketsFromRows = (rows: ITicketListItemRow[]): ITicketListItem[] => {
+  return rows.map(row => ({
+    id: row.id,
+    title: row.title,
+    description: row.description,
+    status: row.status,
+    priority: row.priority,
+    commentsCount: Number(row.comments_count),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }));
 };
