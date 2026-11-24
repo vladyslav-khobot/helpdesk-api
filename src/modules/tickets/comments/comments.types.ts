@@ -18,7 +18,7 @@ interface ICommentRequestParams {
   ticketID: string;
 }
 
-interface ICommentDeleteRequestParams extends ICommentRequestParams {
+interface ICommentRequestWithIDParams extends ICommentRequestParams {
   id: string;
 }
 
@@ -27,5 +27,5 @@ export type {
   IComment,
   TCreateCommentData,
   ICommentRequestParams,
-  ICommentDeleteRequestParams,
+  ICommentRequestWithIDParams,
 }

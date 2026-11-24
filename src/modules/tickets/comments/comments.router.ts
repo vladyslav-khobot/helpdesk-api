@@ -8,7 +8,7 @@ import { getValidationErrorDetails, validateID } from '#utils/validation.ts';
 
 import { sendCommentNotFound } from './comments.helpers.ts';
 import { createTicketComment, deleteTicketComment, getTicketComments } from './comments.repository.ts';
-import type { ICommentDeleteRequestParams, ICommentRequestParams } from './comments.types.ts';
+import type { ICommentRequestWithIDParams, ICommentRequestParams } from './comments.types.ts';
 import { validateCreateCommentData } from './comments.validation.ts';
 
 const getExistingTicketID = async (id: string): Promise<string> => {
@@ -66,7 +66,7 @@ ticketCommentsRouter.post('/', async (req: Request<ICommentRequestParams>, res) 
     .json({ data: newComment });
 });
 
-ticketCommentsRouter.delete('/:id', async (req: Request<ICommentDeleteRequestParams>, res) => {
+ticketCommentsRouter.delete('/:id', async (req: Request<ICommentRequestWithIDParams>, res) => {
   const ticketID = await getExistingTicketID(req.params.ticketID);
   if (!ticketID) {
     sendTicketNotFound(res);
