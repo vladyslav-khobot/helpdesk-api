@@ -2,26 +2,62 @@ import { pool } from '#db/pool.ts';
 
 import type {
   ITicket,
-  ITicketListItem,
+  ITicketsListFilter,
   ITicketListItemRow,
   ITicketRow,
   TCreateTicketData,
-  TUpdateTicketData
+  TUpdateTicketData,
+  ITicketListResponse,
 } from './tickets.types.ts';
 import { adaptTicketFromRow, adaptTicketsFromRows } from './tickets.adapters.ts';
 
-export const getTickets = async (): Promise<ITicketListItem[]> => {
+export const getTickets = async ({
+  limit,
+  cursor,
+  status,
+  priority,
+}: ITicketsListFilter): Promise<ITicketListResponse> => {
+  const conditions: string[] = [];
+  const values: unknown[] = [];
+
+  if (status) {
+    values.push(status);
+    conditions.push(`status = $${values.length}`);
+  }
+
+  if (priority) {
+    values.push(priority);
+    conditions.push(`priority = $${values.length}`);
+  }
+
+  if (cursor) {
+    values.push(cursor.createdAt, cursor.id);
+    conditions.push(`(created_at, id) < ($${values.length - 1}, $${values.length})`);
+  }
+
+  // extra row to define, whether next page exists
+  values.push(limit + 1);
+
+  const where = conditions.length
+    ? `WHERE ${conditions.join(' AND ')}`
+    : '';
+
   const { rows } = await pool.query<ITicketListItemRow>(
     `
-        SELECT t.id, t.title, t.description, t.status, t.priority, t.created_at, t.updated_at, COUNT(c.id) AS comments_count
+        SELECT id, title, description, status, priority, created_at, updated_at,
+            (SELECT count(*) FROM ticket_comments c WHERE c.ticket_id = t.id) AS comments_count
         FROM tickets t
-        LEFT JOIN ticket_comments c ON t.id = c.ticket_id
-        GROUP BY t.id
-        ORDER BY t.created_at DESC, t.id DESC
+        ${where}
+        ORDER BY created_at DESC, id DESC
+        LIMIT $${values.length}
     `,
+    values,
   );
 
-  return adaptTicketsFromRows(rows);
+  const hasMore = rows.length > limit;
+  const items = adaptTicketsFromRows(rows.slice(0, limit));
+
+  return { items, hasMore };
 };
 
 export const getTicketByID = async (id: string): Promise<ITicket | null> => {

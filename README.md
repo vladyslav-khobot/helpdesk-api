@@ -107,7 +107,13 @@ Testing: `curl -i http://127.0.0.1:3000/health`
 #### 2. Tickets list
 Method: `GET`
 
-URL: `{{HOST_NAME}}/tickets` (f.e. `http://127.0.0.1:3000/tickets`)
+Query parameters:
+- limit: from 1 to 100 (default: 20). API returns `limit` rows max;
+- status: `open | in_progress | closed` (optional);
+- priority: `low | medium | high` (optional);
+- cursor: last base64 string returned by API in `"meta"` (optional, `null` on the last page).
+
+URL: `{{HOST_NAME}}/tickets` (f.e. `http://127.0.0.1:3000/tickets?limit=20&status=open&priority=medium&cursor=base64Url`)
 
 Response: 200, `JSON`
 
@@ -125,13 +131,35 @@ Example:
       "createdAt": "2026-11-18T11:19:42.562Z",
       "updatedAt": "2026-11-18T11:19:42.562Z"
     }
-  ]
+  ],
+  "meta": {
+    "nextCursor": "base64Url"
+  }
+}
+```
+
+Response: 400, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Query parameters are invalid",
+    "details": [
+      { "field": "limit", "message": "Too small: expected number to be >=1" }
+    ]
+  }
 }
 ```
 
 Note: ticket item has aggregated `commentsCount` field. It's returned for the `list` endpoint only.
 
-Testing: `curl -i http://127.0.0.1:3000/tickets`
+Testing:
+
+- `curl -i 'http://127.0.0.1:3000/tickets?limit=10'`;
+- save current cursor from `meta` in response;
+- `curl -i 'http://127.0.0.1:3000/tickets?limit=10&cursor=ey...y39'`;
 
 #### 3. Ticket
 Method: `GET`
@@ -515,3 +543,80 @@ There are other codes that are not covered by the general handler and have their
 - VALIDATION_ERROR
 - TICKET_NOT_FOUND
 - NOT_FOUND
+
+### Database performance tests
+
+#### Data generation
+There is a script in `db/helpers/generate-tickets.sql` that helps to generate a big amount of rows in `tickets` and `ticket_comments` tables, for the further performance checks.
+
+**Important**: existing rows will be erased during the process.
+
+How to run:
+```
+npm run db:reset
+npm run db:generate-tickets
+
+// reset after analyzis
+npm run db:reset
+```
+
+#### Query plan analysis
+`npm run db:explain` runs a query with `EXPLAIN (ANALYZE, BUFFERS)` and prints a readable report:
+what every step of the plan does, which index columns are used, where the time goes, and what to fix.
+
+```bash
+npm run db:explain -- "<SQL>"
+npm run db:explain -- "<SQL>" --try "<SQL to run before the query>" [--try "<SQL>" ...]
+```
+
+- The query runs 3 times, each time in its own transaction that is **rolled back**, and the run with the median time is shown.
+  The database is not changed, even by `INSERT`, `UPDATE` or `DELETE`.
+- `--try` runs extra SQL before the query, for example drops or creates an index, so you can compare variants.
+  Several statements can be separated with `;`. Every variant is rolled back as well.
+- Write values right into the SQL: `$1` parameters are not supported.
+- The connection is taken from `DATABASE_URL` in `.env`. To use another database: `DATABASE_URL=postgresql://... npm run db:explain -- "<SQL>"`.
+- **Local database only**: `--try "DROP INDEX ..."` locks the table until the rollback.
+
+Examples:
+```bash
+# The first page of the tickets list
+npm run db:explain -- "SELECT id, title FROM tickets ORDER BY created_at DESC, id DESC LIMIT 21"
+
+# Is the status index worth it? Compare it with no index and with another column order
+npm run db:explain -- "SELECT id, title FROM tickets WHERE status = 'open' ORDER BY created_at DESC, id DESC LIMIT 21" \
+  --try "DROP INDEX tickets_status_created_at_id_idx" \
+  --try "DROP INDEX tickets_status_created_at_id_idx; CREATE INDEX ON tickets (created_at, id, status)"
+```
+
+The report:
+- **Verdict**: ✅ good plan, ⚠️ works but has warnings, ❌ inefficient plan, with the execution time, pages read and rows returned.
+- **Plan tree**, read from the bottom up. For every node:
+  - what it does, its own rows, pages (8 kB blocks read from cache or disk) and time, without its children;
+  - index columns: `✔ search` — used to find rows inside the index, `↕ order` — gives the `ORDER BY` order;
+  - problems with `why` and `fix`.
+- **Where the time goes**: the most expensive nodes.
+- **Comparison** (only with `--try`): one line per variant.
+
+```
+Comparison — same query; each variant ran 3 times in a transaction and was rolled back
+  variant                                                             time    pages  verdict
+  as is                                                           0.012 ms       24  ✅
+  DROP INDEX tickets_status_created_at_id_idx                       2.4 ms    1,363  ❌ reads all 100,000 rows of tickets
+  DROP INDEX tickets_status_created_at_id_idx; CREATE INDEX O…    0.630 ms      225  ❌ status is searched, but created_at, id before it in the index are not
+```
+
+Problems it reports:
+
+| Level | Problem | Usual fix |
+|-------|---------|-----------|
+| ❌ | `Seq Scan` reads more than 1,000 rows | an index for the `WHERE` / `ORDER BY` columns |
+| ❌ | a filter throws away 10× more rows than it returns | move the filtered column into the index |
+| ❌ | a searched index column has an unused column before it | put the searched columns first |
+| ❌ | `Sort` / `Aggregate` gets more than 1,000 rows | an index in the `ORDER BY` order; count only the rows of the page |
+| ⚠️ | more than 5 pages read per returned row | check the column order of the index |
+| ⚠️ | sort spilled to disk | fewer rows to sort, or more `work_mem` |
+| ⚠️ | the planner's row estimate is 10× off | `ANALYZE` the table |
+| ⚠️ | a node ran more than 1,000 times | check for a per-row subquery over many rows |
+
+The thresholds live in `db/helpers/explain/explain.config.ts`. Small tables are not reported on purpose:
+on a table with a few rows a `Seq Scan` is the right plan.

@@ -28,6 +28,23 @@ interface ITicketListItem extends ITicket {
   commentsCount: number;
 }
 
+interface ITicketListResponse {
+  items: ITicketListItem[];
+  hasMore: boolean;
+}
+
+interface ITicketsCursor {
+  createdAt: string;
+  id: string;
+}
+
+interface ITicketsListFilter {
+  limit: number;
+  cursor?: ITicketsCursor;
+  status?: TTicketStatus;
+  priority?: TTicketPriority;
+}
+
 export type {
   ITicketRow,
   ITicketListItemRow,
@@ -35,4 +52,7 @@ export type {
   ITicketListItem,
   TCreateTicketData,
   TUpdateTicketData,
+  ITicketListResponse,
+  ITicketsCursor,
+  ITicketsListFilter,
 };
