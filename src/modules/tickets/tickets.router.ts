@@ -4,15 +4,33 @@ import type { IValidationError } from '#shared/types.ts';
 import { getValidationErrorDetails, validateID } from '#utils/validation.ts';
 
 import { ticketCommentsRouter } from './comments/comments.router.ts';
+import { encodeTicketsCursor } from './tickets.cursor.ts';
 import { getTickets, getTicketByID, createTicket, updateTicket, deleteTicket } from './tickets.repository.ts';
-import { validateCreateTicketData, validateUpdateTicketData } from './tickets.validation.ts';
+import { validateTicketsListQuery, validateCreateTicketData, validateUpdateTicketData } from './tickets.validation.ts';
 import { sendTicketNotFound } from './tickets.helpers.ts';
 
 export const ticketsRouter = Router();
 
-ticketsRouter.get('/', async (_, res) => {
-  const data = await getTickets();
-  res.status(200).json({ data });
+ticketsRouter.get('/', async (req, res) => {
+  const { data, error } = validateTicketsListQuery(req.query);
+  if (error) {
+    res.status(400).json({
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: 'Query parameters are invalid',
+        details: getValidationErrorDetails(error),
+      },
+    } satisfies IValidationError);
+    return;
+  }
+
+  const { items, hasMore } = await getTickets(data);
+  const last = items.at(-1);
+  const nextCursor = hasMore && last
+    ? encodeTicketsCursor(last.createdAt, last.id)
+    : null;
+
+  res.status(200).json({ data: items, meta: { nextCursor } });
 });
 
 ticketsRouter.get('/:id', async (req, res) => {

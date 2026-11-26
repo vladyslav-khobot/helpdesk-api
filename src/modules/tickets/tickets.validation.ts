@@ -1,6 +1,8 @@
 import type { ZodSafeParseResult } from 'zod';
 import * as z from 'zod';
 
+import { decodeTicketsCursor } from './tickets.cursor.ts';
+
 // statuses
 const TICKET_STATUSES = ['open', 'in_progress', 'closed'] as const;
 
@@ -20,6 +22,28 @@ const ticketPrioritySchema = z.enum(
 );
 
 type TTicketPriority = z.infer<typeof ticketPrioritySchema>;
+
+// tickets list
+const ticketsListQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  status: ticketStatusSchema.optional(),
+  priority: ticketPrioritySchema.optional(),
+  cursor: z
+    .string()
+    .transform((value, ctx) => {
+      const cursor = decodeTicketsCursor(value);
+      if (!cursor) {
+        ctx.issues.push({ code: 'custom', message: 'Cursor is invalid', input: value });
+        return z.NEVER;
+      }
+
+      return cursor;
+    })
+    .optional(),
+});
+
+const validateTicketsListQuery = (query: unknown) =>
+  ticketsListQuerySchema.safeParse(query);
 
 // create ticket
 const createTicketSchema = z.object({
@@ -47,4 +71,4 @@ const validateUpdateTicketData = (data:unknown): ZodSafeParseResult<TUpdateTicke
 };
 
 export type { TTicketStatus, TTicketPriority, TCreateTicketData, TUpdateTicketData };
-export { validateCreateTicketData, validateUpdateTicketData };
+export { validateTicketsListQuery, validateCreateTicketData, validateUpdateTicketData };
