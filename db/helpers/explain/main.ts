@@ -31,8 +31,16 @@ const parseCli = (): { sql: string; variants: IVariant[] } | null => {
       },
     });
 
-    const sql = positionals[0];
+    const [sql, ...extra] = positionals;
     if (!sql) {
+      return null;
+    }
+
+    // Without `--` after `npm run db:explain`, npm takes `--try` for its own option
+    // and passes only its value, so the script gets a second query instead of a variant
+    if (extra.length) {
+      printError(`Expected one query, got ${positionals.length}. Did you forget \`--\` after \`npm run db:explain\`?`);
+
       return null;
     }
 
