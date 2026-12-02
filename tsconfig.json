@@ -9,5 +9,5 @@
     "verbatimModuleSyntax": true,
     "types": ["node"]
   },
-  "include": ["src/**/*.ts", "db/**/*.ts"]
+  "include": ["src/**/*.ts", "db/**/*.ts", "vitest.config.ts"]
 }

@@ -544,6 +544,14 @@ There are other codes that are not covered by the general handler and have their
 - TICKET_NOT_FOUND
 - NOT_FOUND
 
+### Auto tests
+The project has API tests and unit tests for helpers. To run tests locally, use:
+- create `.env.test` file and fill variables (see `.env.test.example`);
+- `npm run db:up`;
+- `npm run test` or `npm run test:watch` to keep the connection and re-run tests after code changes.
+
+Tests run against a separate `helpdesk_test` database, which is truncated before each test.
+
 ### Database performance tests
 
 #### Data generation
