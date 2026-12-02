@@ -16,7 +16,9 @@
     "db:generate-tickets": "docker compose exec -T db sh -c 'psql -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" -v ON_ERROR_STOP=1 \"$@\"' psql < db/helpers/generate-tickets.sql",
     "db:explain": "node --env-file=.env db/helpers/explain/main.ts",
     "db:migrate": "node --env-file-if-exists=.env node_modules/node-pg-migrate/bin/node-pg-migrate.js -m db/migrations",
-    "db:reset": "npm run db:migrate -- down 0 && npm run db:migrate -- up && npm run db:seed"
+    "db:reset": "npm run db:migrate -- down 0 && npm run db:migrate -- up && npm run db:seed",
+    "test": "node --env-file-if-exists=.env.test node_modules/vitest/vitest.mjs run",
+    "test:watch": "node --env-file-if-exists=.env.test node_modules/vitest/vitest.mjs"
   },
   "repository": {
     "type": "git",
@@ -31,11 +33,14 @@
     "@types/express": "^5.0.6",
     "@types/node": "^24.19.2",
     "@types/pg": "^8.23.1",
+    "@types/supertest": "^7.2.1",
     "eslint": "^10.14.0",
     "eslint-plugin-unused-imports": "^4.4.1",
     "node-pg-migrate": "^9.0.0",
+    "supertest": "^7.3.2",
     "typescript": "~6.0.3",
-    "typescript-eslint": "^8.72.1"
+    "typescript-eslint": "^8.72.1",
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "express": "^5.3.0",

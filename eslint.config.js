@@ -4,7 +4,7 @@ import stylistic from '@stylistic/eslint-plugin';
 import unusedImports from "eslint-plugin-unused-imports";
 
 export default defineConfig({
-  files: ['src/**/*.ts', 'db/**/*.ts'],
+  files: ['src/**/*.ts', 'db/**/*.ts', 'vitest.config.ts'],
   languageOptions: { parser: tseslint.parser },
   plugins: {
     '@typescript-eslint': tseslint.plugin,
