@@ -1,7 +1,7 @@
 import type { ZodSafeParseResult } from 'zod';
 import * as z from 'zod';
 
-import { decodeTicketsCursor } from './tickets.cursor.ts';
+import { decodeCursor } from '#shared/cursor.ts';
 
 // statuses
 const TICKET_STATUSES = ['open', 'in_progress', 'closed'] as const;
@@ -31,7 +31,7 @@ const ticketsListQuerySchema = z.object({
   cursor: z
     .string()
     .transform((value, ctx) => {
-      const cursor = decodeTicketsCursor(value);
+      const cursor = decodeCursor(value);
       if (!cursor) {
         ctx.issues.push({ code: 'custom', message: 'Cursor is invalid', input: value });
         return z.NEVER;

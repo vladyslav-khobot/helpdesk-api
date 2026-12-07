@@ -3,10 +3,20 @@ import type { ITicket, ITicketRow } from '#modules/tickets/tickets.types.ts';
 import { adaptTicketFromRow } from '#modules/tickets/tickets.adapters.ts';
 import type { ICommentRow } from '#modules/tickets/comments/comments.types.ts';
 import { adaptCommentFromRow } from '#modules/tickets/comments/comments.adapters.ts';
+import type { IUser } from '#modules/users/users.types.ts';
+import { adaptUserFromRow } from '#modules/users/users.adapters.ts';
+import { hashPassword } from '#modules/users/users.password.ts';
 
 type TTicketOverrides = Partial<Omit<ITicket, 'createdAt'>> & {
   createdAt?: Date | string;
 };
+
+type TUserOverrides = Partial<Omit<IUser, 'createdAt'>> & {
+  password?: string;
+  createdAt?: Date | string;
+};
+
+export const DEFAULT_USER_PASSWORD = 'Rehy23_u&85757567458479!' as const;
 
 export const createTicket = async (overrides: TTicketOverrides = {}) => {
   const { rows } = await pool.query<ITicketRow>(
@@ -40,4 +50,25 @@ export const createComment = async (ticketID: string, body: string) => {
   );
 
   return adaptCommentFromRow(rows[0]);
+};
+
+export const createUser = async (overrides: TUserOverrides = {}) => {
+  const passwordHash = await hashPassword(overrides.password ?? DEFAULT_USER_PASSWORD);
+
+  const { rows } = await pool.query(
+    `
+      INSERT INTO users(id, email, password_hash, created_at, updated_at)
+      VALUES (coalesce($1, uuidv7()), $2, $3, coalesce($4, now()), coalesce($5, now()))
+      RETURNING id, email, created_at, updated_at
+    `,
+    [
+      overrides.id ?? null,
+      overrides.email ?? 'test@gmail.com',
+      passwordHash,
+      overrides.createdAt ?? null,
+      overrides.updatedAt ?? null,
+    ],
+  );
+
+  return adaptUserFromRow(rows[0]);
 };
