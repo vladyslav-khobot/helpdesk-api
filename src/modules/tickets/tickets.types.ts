@@ -1,3 +1,5 @@
+import type { ICursor } from '#shared/types.ts';
+
 import type { TTicketStatus, TTicketPriority, TCreateTicketData, TUpdateTicketData } from './tickets.validation.ts';
 
 interface ITicketRow {
@@ -33,14 +35,9 @@ interface ITicketListResponse {
   hasMore: boolean;
 }
 
-interface ITicketsCursor {
-  createdAt: string;
-  id: string;
-}
-
 interface ITicketsListFilter {
   limit: number;
-  cursor?: ITicketsCursor;
+  cursor?: ICursor;
   status?: TTicketStatus;
   priority?: TTicketPriority;
 }
@@ -53,6 +50,5 @@ export type {
   TCreateTicketData,
   TUpdateTicketData,
   ITicketListResponse,
-  ITicketsCursor,
   ITicketsListFilter,
 };

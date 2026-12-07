@@ -72,7 +72,7 @@ For the first application run, you have to call the next scripts to up connectio
 - title: string;
 - description: string;
 - status: string, available values: `open | in_progress | closed`;
-- priority: string, available values: `low | medium | high`.
+- priority: string, available values: `low | medium | high`;
 - createdAt: date string;
 - updatedAt: date string.
 
@@ -83,11 +83,20 @@ For the first application run, you have to call the next scripts to up connectio
 - body: string;
 - createdAt: date string.
 
+### User format
+
+- id: uuid string, example: `f47ac10b-58cc-4372-a567-0e02b2c3d479`;
+- email: string, example: `bob@gmail.com`;
+- createdAt: date string;
+- updatedAt: date string.
+
+**Note:** password is saving in `argon2id` hash which is never returned by API.
+
 ---
 
 ### API Endpoints
 
-#### 1. Health check
+#### Health check
 Method: `GET`
 
 URL: `{{HOST_NAME}}/health` (f.e. `http://127.0.0.1:3000/health`)
@@ -104,7 +113,9 @@ Example:
 
 Testing: `curl -i http://127.0.0.1:3000/health`
 
-#### 2. Tickets list
+#### Tickets
+
+##### 1. Tickets list
 Method: `GET`
 
 Query parameters:
@@ -161,7 +172,7 @@ Testing:
 - save current cursor from `meta` in response;
 - `curl -i 'http://127.0.0.1:3000/tickets?limit=10&cursor=ey...y39'`;
 
-#### 3. Ticket
+##### 2. Ticket
 Method: `GET`
 
 URL: `{{HOST_NAME}}/tickets/:id` (f.e. `http://127.0.0.1:3000/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b`)
@@ -197,7 +208,7 @@ Example:
 
 Testing: `curl -i http://127.0.0.1:3000/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b`
 
-#### 4. Create a ticket
+##### 3. Create a ticket
 Method: `POST`
 
 URL: `{{HOST_NAME}}/tickets` (f.e. `http://127.0.0.1:3000/tickets`)
@@ -264,7 +275,7 @@ Notes:
 - body values will be validated and trimmed before the ticket creation;
 - if one or more body fields are invalid - request will return `400` status.
 
-#### 5. Update a ticket
+##### 4. Update a ticket
 Method: `PUT`
 
 URL: `{{HOST_NAME}}/tickets/:id` (f.e. `http://127.0.0.1:3000/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b`)
@@ -341,7 +352,7 @@ Notes:
 - body values will be validated and trimmed before the ticket update;
 - if one or more body fields are invalid - request will return `400` status.
 
-#### 6. Delete a ticket
+##### 5. Delete a ticket
 Method: `DELETE`
 
 URL: `{{HOST_NAME}}/tickets/:id` (f.e. `http://127.0.0.1:3000/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b`)
@@ -365,7 +376,7 @@ Testing:
 curl -i -X DELETE http://127.0.0.1:3000/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b
 ```
 ---
-#### 7. Ticket comments
+##### 6. Ticket comments
 Method: `GET`
 
 URL: `{{HOST_NAME}}/tickets/:id/comments` (f.e. `http://127.0.0.1:3000/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b/comments`)
@@ -400,7 +411,7 @@ Example:
 
 Testing: `curl -i http://127.0.0.1:3000/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b/comments`
 
-#### 8. Create a ticket comment
+##### 7. Create a ticket comment
 Method: `POST`
 
 URL: `{{HOST_NAME}}/tickets/:id/comments` (f.e. `http://127.0.0.1:3000/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b/comments`)
@@ -468,7 +479,7 @@ Notes:
 - body values will be validated and trimmed before the comment creation;
 - if fields are invalid - request will return `400` status.
 
-#### 9. Delete a ticket comment
+##### 8. Delete a ticket comment
 Method: `DELETE`
 
 URL: `{{HOST_NAME}}/tickets/:id/comments/:commentId` (f.e. `http://127.0.0.1:3000/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b/comments/04f1ee62-4ee5-7b74-8b7a-fbca80babe43`)
@@ -500,6 +511,84 @@ Testing:
 ```
 curl -i -X DELETE http://127.0.0.1:3000/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b/comments/04f1ee62-4ee5-7b74-8b7a-fbca80babe43
 ```
+
+---
+
+#### Users
+
+##### 1. Create user
+
+Method: `POST`
+
+URL: `{{HOST_NAME}}/users` (f.e. `http://127.0.0.1:3000/users`)
+
+Body (`JSON`)
+A JSON object with fields:
+- email (required). Max 254 symbols;
+- password (required) Min 15, max 64 symbols.
+
+Example:
+```
+{
+  "email": "bob@gmail.com",
+  "password": "BFHUbfhjkfgjbdjhbfe4ierjfg"
+}
+```
+
+Response: 201, `JSON`
+
+Example:
+```
+Response:
+{
+  "data": {
+    "id": "string",
+    "email": "string",
+    "createdAt": "2026-11-18T11:19:42.562Z",
+    "updatedAt": "2026-11-18T11:19:42.562Z"
+  }
+}
+```
+
+Response: 400, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Request body is invalid",
+    "details": [
+      { "field": "email", "message": "Email is required." }
+    ]
+  }
+}
+```
+
+Response: 409, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "EMAIL_TAKEN",
+    "message": "The passed email is already taken."
+  }
+}
+```
+
+Testing:
+```
+curl -i -X POST http://127.0.0.1:3000/users \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"string","password":"string"}'
+```
+
+Notes:
+- email will be trimmed and converted to lower case, so that `Bob@gmail.com` and `bob@gmail.com` - the same values;
+- if user with the passed email already exists in database - request will return `409` status;
+- passed password length will be validated. A new user will be created with the `argon2id` password hash which is never returned by API;
+- if one or more body fields are invalid - request will return `400` status.
 
 ---
 
@@ -542,6 +631,8 @@ General statuses and codes are described in the table:
 There are other codes that are not covered by the general handler and have their own ones:
 - VALIDATION_ERROR
 - TICKET_NOT_FOUND
+- EMAIL_TAKEN
+- USER_NOT_FOUND
 - NOT_FOUND
 
 ### Auto tests
@@ -550,7 +641,7 @@ The project has API tests and unit tests for helpers. To run tests locally, use:
 - `npm run db:up`;
 - `npm run test` or `npm run test:watch` to keep the connection and re-run tests after code changes.
 
-Tests run against a separate `helpdesk_test` database, which is truncated before each test.
+Tests run against a separate database from `.env.test` (its name must end with `_test`), which is truncated before each test.
 
 ### Database performance tests
 

@@ -1,5 +1,6 @@
 import * as z from 'zod';
-import type { ITicketsCursor } from '#modules/tickets/tickets.types.ts';
+
+import type { ICursor } from './types.ts';
 
 
 const cursorSchema = z.object({
@@ -7,12 +8,12 @@ const cursorSchema = z.object({
   id: z.uuid(),
 });
 
-export const encodeTicketsCursor = (createdAt: Date, id: string): string => {
-  const cursor: ITicketsCursor = { createdAt: createdAt.toISOString(), id };
+export const encodeCursor = (createdAt: Date, id: string): string => {
+  const cursor: ICursor = { createdAt: createdAt.toISOString(), id };
   return Buffer.from(JSON.stringify(cursor)).toString('base64url');
 };
 
-export const decodeTicketsCursor = (value: string): ITicketsCursor | null => {
+export const decodeCursor = (value: string): ICursor | null => {
   try {
     const json: unknown = JSON.parse(Buffer.from(value, 'base64url').toString('utf-8'));
     const { data } = cursorSchema.safeParse(json);

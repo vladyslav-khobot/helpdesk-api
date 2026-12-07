@@ -1,10 +1,10 @@
 import { Router } from 'express';
 
+import { encodeCursor } from '#shared/cursor.ts';
 import type { IValidationError } from '#shared/types.ts';
 import { getValidationErrorDetails, validateID } from '#utils/validation.ts';
 
 import { ticketCommentsRouter } from './comments/comments.router.ts';
-import { encodeTicketsCursor } from './tickets.cursor.ts';
 import { getTickets, getTicketByID, createTicket, updateTicket, deleteTicket } from './tickets.repository.ts';
 import { validateTicketsListQuery, validateCreateTicketData, validateUpdateTicketData } from './tickets.validation.ts';
 import { sendTicketNotFound } from './tickets.helpers.ts';
@@ -27,7 +27,7 @@ ticketsRouter.get('/', async (req, res) => {
   const { items, hasMore } = await getTickets(data);
   const last = items.at(-1);
   const nextCursor = hasMore && last
-    ? encodeTicketsCursor(last.createdAt, last.id)
+    ? encodeCursor(last.createdAt, last.id)
     : null;
 
   res.status(200).json({ data: items, meta: { nextCursor } });

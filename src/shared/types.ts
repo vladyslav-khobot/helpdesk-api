@@ -27,9 +27,15 @@ interface IValidationError extends IError {
   error: IValidationErrorInstance;
 }
 
+interface ICursor {
+  createdAt: string;
+  id: string;
+}
+
 export type {
   IAppInfo,
   IError,
   IValidationErrorDetails,
   IValidationError,
+  ICursor,
 };
