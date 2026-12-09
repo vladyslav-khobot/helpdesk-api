@@ -48,6 +48,8 @@ export const hashPassword = async (password: string): Promise<string> => {
   return resArr.join('$');
 };
 
+export const DUMMY_USER_PASSWORD_HASH = await hashPassword('dummy-password-for-timing');
+
 const decodePasswordHash = (str: string): IDecodeHashStringResult | null => {
   // 1 empty + 5 defined hash parts
   const parameters = str.split('$');
@@ -159,4 +161,14 @@ export const verifyPassword = async (password: string, passwordHash: string): Pr
   });
 
   return crypto.timingSafeEqual(hash, checkHash);
+};
+
+export const needsRehash = (passwordHash: string): boolean => {
+  const decodedData = decodePasswordHash(passwordHash);
+  if (!decodedData) {
+    return false;
+  }
+
+  const { memory, passes, parallelism } = decodedData;
+  return !(memory === ARGON_MEMORY && passes === ARGON_PASSES && parallelism === ARGON_PARALLELISM);
 };

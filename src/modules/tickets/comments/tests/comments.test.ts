@@ -1,17 +1,23 @@
-import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
-
-import { app } from '#app.ts';
 import { pool } from '#db/pool.ts';
+import { loginAs } from '#tests/auth.ts';
+import type { TAgent } from '#tests/auth.ts';
 import { createComment, createTicket } from '#tests/factories.ts';
+
+// all ticket routes are behind requireAuth: every test runs as a logged-in user
+let agent: TAgent;
+
+beforeEach(async () => {
+  ({ agent } = await loginAs());
+});
 
 describe('GET /tickets/:id/comments', () => {
   it('returns 200 with rows for existing ticket comments', async () => {
     const ticket = await createTicket();
     const comment = await createComment(ticket.id, 'Test comment');
 
-    const res = await request(app)
+    const res = await agent
       .get(`/tickets/${ticket.id}/comments`)
       .expect(200);
 
@@ -23,7 +29,7 @@ describe('GET /tickets/:id/comments', () => {
 
   it('returns 200 without rows for existing ticket without comments', async () => {
     const ticket = await createTicket();
-    const res = await request(app)
+    const res = await agent
       .get(`/tickets/${ticket.id}/comments`)
       .expect(200);
 
@@ -31,7 +37,7 @@ describe('GET /tickets/:id/comments', () => {
   });
 
   it('returns 404 for non-existing ticket', async () => {
-    const res = await request(app)
+    const res = await agent
       .get(`/tickets/${crypto.randomUUID()}/comments`)
       .expect(404);
 
@@ -44,7 +50,7 @@ describe('GET /tickets/:id/comments', () => {
 describe('POST /tickets/:id/comments', () => {
   it('returns 201 for valid ticket and payload', async () => {
     const ticket = await createTicket({ updatedAt: new Date('2020-01-01T00:00:00Z') });
-    const res = await request(app)
+    const res = await agent
       .post(`/tickets/${ticket.id}/comments`)
       .send({ body: 'Test comment' })
       .expect(201);
@@ -62,7 +68,7 @@ describe('POST /tickets/:id/comments', () => {
 
   it('returns 400 for empty body', async () => {
     const ticket = await createTicket();
-    const res = await request(app)
+    const res = await agent
       .post(`/tickets/${ticket.id}/comments`)
       .send({ body: '' })
       .expect(400);
@@ -74,7 +80,7 @@ describe('POST /tickets/:id/comments', () => {
   });
 
   it('returns 404 for non existing ticket', async () => {
-    const res = await request(app)
+    const res = await agent
       .post(`/tickets/${crypto.randomUUID()}/comments`)
       .send({ body: 'Test' })
       .expect(404);
@@ -93,7 +99,7 @@ describe('DELETE /tickets/:ticketId/comments/:id', () => {
     const { rowCount } = await pool.query('SELECT * FROM ticket_comments WHERE id = $1', [comment.id]);
     expect(rowCount).toBe(1);
 
-    await request(app)
+    await agent
       .delete(`/tickets/${ticket.id}/comments/${comment.id}`)
       .expect(204);
 
@@ -108,7 +114,7 @@ describe('DELETE /tickets/:ticketId/comments/:id', () => {
     const { rowCount } = await pool.query('SELECT * FROM ticket_comments WHERE id = $1', [comment.id]);
     expect(rowCount).toBe(1);
 
-    const res = await request(app)
+    const res = await agent
       .delete(`/tickets/${t2.id}/comments/${comment.id}`)
       .expect(404);
 

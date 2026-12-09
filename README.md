@@ -49,7 +49,9 @@ The application uses PostgreSQL and Docker containers to work with database. To 
 - `npm run db:psql` - allows to enter the database and operate with its tables in terminal.
 - `npm run db:seed` - fills the `tickets` table with mock rows for testing purposes.
 - `npm run db:migrate` - runs the `node-pg-migrate` script in the `db/migrations` folder. The exact command has to be passed manually, for example: `npm run db:migrate -- up`.
-- `npm run db:reset` - resets all applied migrations, apply all them again, and if all finished with success - seeds the `tickets` table with test rows.
+- `npm run db:migrate:test` - runs the `node-pg-migrate` script in the `db/migrations` folder for the test database from `.env.test`. The exact command has to be passed manually, for example: `npm run db:migrate:test -- up`.
+- `npm run db:reset` - rolls back all migrations, applies them again, and if all finished with success - seeds the `tickets` table with test rows.
+- `npm run db:reset:test` - rolls back all migrations and applies them again in the test database (from `.env.test`).
 
 **Important**: Docker uses credentials that were passed from environment variables when the volume was created for the first time.
 If you would like to update one of `POSTGRES_` variables after the docker volume was created - you have to either update them in database manually as well, or remove volumes and recreate the containers.
@@ -113,7 +115,143 @@ Example:
 
 Testing: `curl -i http://127.0.0.1:3000/health`
 
+#### Auth
+Some endpoints require authorization. These endpoints create, check and remove the user session.
+
+##### 1. Log in
+Method: `POST`
+
+URL: `{{HOST_NAME}}/auth/login` (f.e. `http://127.0.0.1:3000/auth/login`)
+
+Body (`JSON`)
+A JSON object with fields:
+- email (required). Max 254 symbols;
+- password (required) Min 1, max 64 symbols.
+
+Example:
+```
+{
+  "email": "bob@gmail.com",
+  "password": "BFHUbfhjkfgjbdjhbfe4ierjfg"
+}
+```
+
+Response: 200, `JSON`
+
+Example:
+```
+{
+  "data": {
+    "id": "string",
+    "email": "string",
+    "createdAt": "2026-11-18T11:19:42.562Z",
+    "updatedAt": "2026-11-18T11:19:42.562Z"
+  }
+}
+```
+
+Response: 400, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Request body is invalid",
+    "details": [
+      { "field": "email", "message": "Email is required." }
+    ]
+  }
+}
+```
+
+Response: 401, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "INVALID_CREDENTIALS",
+    "message": "Email or password is incorrect"
+  }
+}
+```
+
+Testing:
+```
+curl -i -c cookies.txt -X POST http://127.0.0.1:3000/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"bob@gmail.com","password":"BFHUbfhjkfgjbdjhbfe4ierjfg"}'
+```
+
+Notes:
+- returns the same `401` for an unknown email and for a wrong password; this is intentional;
+- refreshes the user password hash if settings were changed;
+- removes expired sessions for the current user;
+- sets a cookie with the current session token:
+  - name: `sid`;
+  - `HttpOnly`, `SameSite=Lax`, `Path=/`;
+  - `Secure` - only for `NODE_ENV=production`;
+  - `expires` - 7 days after the login, no prolongation;
+  - database stores only the token's `SHA-256`.
+
+##### 2. Log out
+Method: `POST`
+
+URL: `{{HOST_NAME}}/auth/logout` (f.e. `http://127.0.0.1:3000/auth/logout`)
+
+Response: 204 (no content)
+
+Testing:
+```
+curl -i -b cookies.txt -X POST http://127.0.0.1:3000/auth/logout
+```
+
+Notes:
+- removes user session by token;
+- clears the `sid` cookie;
+- returns `204` regardless of the cookie or session existence.
+
+##### 3. Me
+Method: `GET`
+
+URL: `{{HOST_NAME}}/auth/me` (f.e. `http://127.0.0.1:3000/auth/me`)
+
+Response: 200, `JSON`
+
+Example:
+```
+{
+  "data": {
+    "id": "string",
+    "email": "string",
+    "createdAt": "2026-11-18T11:19:42.562Z",
+    "updatedAt": "2026-11-18T11:19:42.562Z"
+  }
+}
+```
+
+Response: 401, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "UNAUTHORIZED",
+    "message": "User is unauthorized."
+  }
+}
+```
+
+Testing: `curl -i -b cookies.txt http://127.0.0.1:3000/auth/me`
+
+Notes:
+- helps to define if the current user is authorized.
+
 #### Tickets
+**Important**: requires authorization.
+
+To log in locally you can use the script above and then add `-b cookies.txt` to every tickets' request. Otherwise, requests will return `401 UNAUTHORIZED` status.
 
 ##### 1. Tickets list
 Method: `GET`
@@ -634,6 +772,8 @@ There are other codes that are not covered by the general handler and have their
 - EMAIL_TAKEN
 - USER_NOT_FOUND
 - NOT_FOUND
+- INVALID_CREDENTIALS
+- UNAUTHORIZED
 
 ### Auto tests
 The project has API tests and unit tests for helpers. To run tests locally, use:
