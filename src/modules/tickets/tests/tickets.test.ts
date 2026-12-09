@@ -1,12 +1,18 @@
-import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
-
-import { app } from '#app.ts';
 import { pool } from '#db/pool.ts';
+import { loginAs } from '#tests/auth.ts';
+import type { TAgent } from '#tests/auth.ts';
 import { createComment, createTicket } from '#tests/factories.ts';
 
 import type { ITicket, TUpdateTicketData } from '../tickets.types.ts';
+
+// all ticket routes are behind requireAuth: every test runs as a logged-in user
+let agent: TAgent;
+
+beforeEach(async () => {
+  ({ agent } = await loginAs());
+});
 
 const generateTickets = (amount: number, sameCreatedAt = false) => {
   const createdAt = '2026-01-01T10:00:00.123456Z';
@@ -26,7 +32,7 @@ describe('GET /tickets', () => {
   it('returns 200 with a proper order', async () => {
     const results = await generateTickets(3);
 
-    const res = await request(app)
+    const res = await agent
       .get('/tickets')
       .expect(200);
 
@@ -42,7 +48,7 @@ describe('GET /tickets', () => {
       createTicket({ id: crypto.randomUUID(), createdAt: '2026-01-01T10:00:00.123213Z' }),
     ]);
 
-    const res = await request(app)
+    const res = await agent
       .get('/tickets')
       .expect(200);
 
@@ -56,7 +62,7 @@ describe('GET /tickets', () => {
       createTicket({ id: '01a23668-06da-7099-b390-86c770b19b5e', createdAt: '2026-01-01T10:00:00.123300Z' }),
     ]);
 
-    const res = await request(app)
+    const res = await agent
       .get('/tickets')
       .expect(200);
 
@@ -68,7 +74,7 @@ describe('GET /tickets', () => {
   it('returns 200 with a default limit', async () => {
     await generateTickets(21);
 
-    const res = await request(app)
+    const res = await agent
       .get('/tickets')
       .expect(200);
 
@@ -80,7 +86,7 @@ describe('GET /tickets', () => {
   it('returns 200 and 1 page without cursor if tickets amount equals to default limit', async () => {
     await generateTickets(20);
 
-    const res = await request(app)
+    const res = await agent
       .get('/tickets')
       .expect(200);
 
@@ -92,7 +98,7 @@ describe('GET /tickets', () => {
   it('returns 200 with a proper min limit', async () => {
     await generateTickets(3);
 
-    const res = await request(app)
+    const res = await agent
       .get('/tickets')
       .query({ limit: 1 })
       .expect(200);
@@ -105,7 +111,7 @@ describe('GET /tickets', () => {
   it('returns 200 with a proper max limit', async () => {
     await generateTickets(3);
 
-    const res = await request(app)
+    const res = await agent
       .get('/tickets')
       .query({ limit: 100 })
       .expect(200);
@@ -118,7 +124,7 @@ describe('GET /tickets', () => {
   it('returns 400 with invalid number min limit', async () => {
     await generateTickets(3);
 
-    const res = await request(app)
+    const res = await agent
       .get('/tickets')
       .query({ limit: 0 })
       .expect(400);
@@ -132,7 +138,7 @@ describe('GET /tickets', () => {
   it('returns 400 with invalid number max limit', async () => {
     await generateTickets(3);
 
-    const res = await request(app)
+    const res = await agent
       .get('/tickets')
       .query({ limit: 101 })
       .expect(400);
@@ -146,7 +152,7 @@ describe('GET /tickets', () => {
   it('returns 400 with invalid text limit', async () => {
     await generateTickets(3);
 
-    const res = await request(app)
+    const res = await agent
       .get('/tickets')
       .query({ limit: 'abc' })
       .expect(400);
@@ -163,7 +169,7 @@ describe('GET /tickets', () => {
     let cursor = '';
     const usedIDsSet = new Set();
     while (true) {
-      const res = await request(app)
+      const res = await agent
         .get('/tickets')
         .query({
           limit: 2,
@@ -205,7 +211,7 @@ describe('GET /tickets', () => {
     let cursor = '';
     const usedIDsSet = new Set();
     while (true) {
-      const res = await request(app)
+      const res = await agent
         .get('/tickets')
         .query({
           limit: 2,
@@ -235,7 +241,7 @@ describe('GET /tickets', () => {
   });
 
   it('returns 400 for broken cursor', async () => {
-    const res = await request(app)
+    const res = await agent
       .get('/tickets')
       .query({ cursor: 'abc' })
       .expect(400);
@@ -247,7 +253,7 @@ describe('GET /tickets', () => {
   });
 
   it('returns 400 for repeating filter', async () => {
-    const res = await request(app)
+    const res = await agent
       .get('/tickets')
       .query('status=open&status=closed')
       .expect(400);
@@ -262,7 +268,7 @@ describe('GET /tickets', () => {
     const [_t1, t2] = await generateTickets(2);
     await Promise.all([ createComment(t2.id, 'Test comment 1'),  createComment(t2.id, 'Test comment 2')]);
 
-    const res = await request(app)
+    const res = await agent
       .get('/tickets')
       .expect(200);
 
@@ -278,7 +284,7 @@ describe('POST /tickets', () => {
       description: 'My test ticket',
     };
 
-    const res = await request(app)
+    const res = await agent
       .post('/tickets')
       .send(body)
       .expect(201);
@@ -305,7 +311,7 @@ describe('POST /tickets', () => {
       priority: 'high',
     };
 
-    const res = await request(app)
+    const res = await agent
       .post('/tickets')
       .send(body)
       .expect(201);
@@ -326,7 +332,7 @@ describe('POST /tickets', () => {
   });
 
   it('returns 400 with the field name for a blank title and saves nothing', async () => {
-    const res = await request(app)
+    const res = await agent
       .post('/tickets')
       .send({ description: 'Test' })
       .expect(400);
@@ -341,7 +347,7 @@ describe('POST /tickets', () => {
   });
 
   it('returns 400 with the field name for invalid priority and saves nothing', async () => {
-    const res = await request(app)
+    const res = await agent
       .post('/tickets')
       .send({ title: 'Test', description: 'Test', priority: 'Test' })
       .expect(400);
@@ -356,7 +362,7 @@ describe('POST /tickets', () => {
   });
 
   it('returns 400 for invalid payload body', async () => {
-    const res = await request(app)
+    const res = await agent
       .post('/tickets')
       .set('Content-Type', 'application/json')
       .send('{"title":')
@@ -376,7 +382,7 @@ describe('GET /tickets/:id', () => {
     const id = crypto.randomUUID();
     await createTicket({ id });
 
-    const res = await request(app)
+    const res = await agent
       .get(`/tickets/${id}`)
       .expect(200);
 
@@ -387,7 +393,7 @@ describe('GET /tickets/:id', () => {
   });
 
   it('returns 404 for unexisting ID', async () => {
-    const res = await request(app)
+    const res = await agent
       .get(`/tickets/${crypto.randomUUID()}`)
       .expect(404);
 
@@ -397,7 +403,7 @@ describe('GET /tickets/:id', () => {
   });
 
   it('returns 404 for invalid ID', async () => {
-    const res = await request(app)
+    const res = await agent
       .get('/tickets/abc')
       .expect(404);
 
@@ -412,7 +418,7 @@ describe('PUT /tickets/:id', () => {
     const ticket = await createTicket();
     const updatedTitle = 'Updated title';
 
-    const res = await request(app)
+    const res = await agent
       .put(`/tickets/${ticket.id}`)
       .send({ ...ticket, title: updatedTitle } satisfies ITicket)
       .expect(200);
@@ -426,7 +432,7 @@ describe('PUT /tickets/:id', () => {
   it('returns 400 for invalid payload', async () => {
     const ticket = await createTicket();
 
-    const res = await request(app)
+    const res = await agent
       .put(`/tickets/${ticket.id}`)
       .send({ ...ticket, title: 123 })
       .expect(400);
@@ -442,7 +448,7 @@ describe('PUT /tickets/:id', () => {
   });
 
   it('returns 404 for unknown ticket', async () => {
-    const res = await request(app)
+    const res = await agent
       .put(`/tickets/${crypto.randomUUID()}`)
       .send({
         title: 'Test',
@@ -462,7 +468,7 @@ describe('DELETE /tickets/:id', () => {
   it('returns 204 for existing ticket', async () => {
     const { id } = await createTicket();
 
-    await request(app)
+    await agent
       .delete(`/tickets/${id}`)
       .expect(204);
 
@@ -477,7 +483,7 @@ describe('DELETE /tickets/:id', () => {
     const createdComment = await pool.query('SELECT body FROM ticket_comments WHERE id = $1', [commentID]);
     expect(createdComment.rows[0].body).toEqual('Test comment');
 
-    await request(app)
+    await agent
       .delete(`/tickets/${id}`)
       .expect(204);
 
@@ -489,7 +495,7 @@ describe('DELETE /tickets/:id', () => {
   });
 
   it('returns 404 for unexisting ticket', async () => {
-    const res = await request(app)
+    const res = await agent
       .delete(`/tickets/${crypto.randomUUID()}`)
       .expect(404);
 

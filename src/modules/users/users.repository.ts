@@ -94,6 +94,19 @@ export const updateUser = async (id: string, { email, passwordHash }: IModifyUse
   }
 };
 
+export const updateUserPasswordHash = async (id: string, passwordHash: string): Promise<boolean> => {
+  const { rowCount } = await pool.query(
+    `
+      UPDATE users
+      SET password_hash = $1, updated_at = now()
+      WHERE id = $2
+    `,
+    [passwordHash, id],
+  );
+
+  return !!rowCount;
+};
+
 export const deleteUser = async (id: string): Promise<boolean> => {
   const { rowCount } = await pool.query(
     `

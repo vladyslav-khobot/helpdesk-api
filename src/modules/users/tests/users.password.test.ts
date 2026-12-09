@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
 
-import { hashPassword, verifyPassword } from '../users.password.ts';
+import { DUMMY_USER_PASSWORD_HASH, hashPassword, needsRehash, verifyPassword } from '../users.password.ts';
 
 interface IHashOptions {
   memory?: number;
@@ -156,5 +156,34 @@ describe('verifyPassword', () => {
     const urlSalt = getSegment(phc, 4).replaceAll('/', '_');
 
     await expect(verifyPassword(PASSWORD, replaceSegment(phc, 4, urlSalt))).resolves.toBe(false);
+  });
+});
+
+describe('needsRehash', () => {
+  it('returns `false` for a hash made with the current parameters', async () => {
+    const phc = await hashPassword(PASSWORD);
+    expect(needsRehash(phc)).toBe(false);
+  });
+
+  it.each<[string, IHashOptions]>([
+    ['memory', { memory: 12288 }],
+    ['passes', { passes: 3 }],
+    ['parallelism', { parallelism: 2 }],
+    ['all parameters', { memory: 12288, passes: 3, parallelism: 2 }],
+  ])('returns `true` when %s differ from the current ones', async (_, options) => {
+    const phc = await makeHash(PASSWORD, options);
+    expect(needsRehash(phc)).toBe(true);
+  });
+});
+
+describe('DUMMY_USER_PASSWORD_HASH', () => {
+  // Same parameters as real hashes, so checking against it takes the same time
+  it('is made with the current parameters', () => {
+    expect(DUMMY_USER_PASSWORD_HASH).toMatch(PHC_REGEXP);
+    expect(needsRehash(DUMMY_USER_PASSWORD_HASH)).toBe(false);
+  });
+
+  it('does not accept an empty password', async () => {
+    await expect(verifyPassword('', DUMMY_USER_PASSWORD_HASH)).resolves.toBe(false);
   });
 });

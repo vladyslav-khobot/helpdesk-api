@@ -37,5 +37,10 @@ if (error) {
   throw new Error('App start error.', { cause: errorDetails });
 }
 
-const config = data;
+const config = {
+  ...data,
+  cookieSecure: process.env.NODE_ENV === 'production',
+  cookieSessionTtlMs: 7 * 24 * 60 * 60 * 1000, // 7 days
+};
+
 export { config };
