@@ -1,8 +1,10 @@
 import type { ZodSafeParseResult } from 'zod';
 import * as z from 'zod';
 
+import { emailSchema } from '#shared/validation.ts';
+
 const logInSchema = z.object({
-  email: z.string('Email is required.').trim().toLowerCase().max(254).pipe(z.email()),
+  email: emailSchema,
   password: z
     .string('Password is required.')
     .min(1, 'Password cannot be empty.')

@@ -72,3 +72,22 @@ export const createUser = async (overrides: TUserOverrides = {}) => {
 
   return adaptUserFromRow(rows[0]);
 };
+
+type TTeamRoleOverride = 'owner' | 'member';
+
+// creates a team straight in the database. Members are added separately with addMember.
+export const createTeam = async (name = 'Test team') => {
+  const { rows } = await pool.query<{ id: string; name: string }>(
+    'INSERT INTO teams (name) VALUES ($1) RETURNING id, name',
+    [name],
+  );
+
+  return rows[0];
+};
+
+export const addMember = async (teamId: string, userId: string, role: TTeamRoleOverride = 'member') => {
+  await pool.query(
+    'INSERT INTO team_members (team_id, user_id, role) VALUES ($1, $2, $3)',
+    [teamId, userId, role],
+  );
+};

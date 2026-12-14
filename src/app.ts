@@ -4,11 +4,13 @@ import cookieParser from 'cookie-parser';
 import { errorHandler } from '#middlewares/errorHandler.ts';
 import { notFoundHandler } from '#middlewares/notFound.ts';
 import { requestLogger } from '#middlewares/requestLogger.ts';
+import { requireAuth } from '#middlewares/requireAuth.ts';
+
 import { authRouter } from '#modules/auth/auth.router.ts';
 import { healthRouter } from '#modules/health/health.router.ts';
-import { requireAuth } from '#middlewares/requireAuth.ts';
 import { ticketsRouter } from '#modules/tickets/tickets.router.ts';
 import { usersRouter } from '#modules/users/users.router.ts';
+import { teamsRouter } from '#modules/teams/teams.router.ts';
 
 
 export const app = express();
@@ -26,6 +28,8 @@ app.use('/auth', authRouter);
 app.use('/tickets', requireAuth, ticketsRouter);
 
 app.use('/users', usersRouter);
+
+app.use('/teams', requireAuth, teamsRouter);
 
 app.use(notFoundHandler);
 

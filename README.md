@@ -94,6 +94,21 @@ For the first application run, you have to call the next scripts to up connectio
 
 **Note:** password is saving in `argon2id` hash which is never returned by API.
 
+### Team format
+
+- id: uuid string, example: `f47ac10b-58cc-4372-a567-0e02b2c3d479`;
+- name: string, 1-100 symbols;
+- role: string, the current user role in the team, available values: `owner | member`;
+- createdAt: date string;
+- updatedAt: date string.
+
+### Team member format
+
+- userId: uuid string, example: `f47ac10b-58cc-4372-a567-0e02b2c3d479`;
+- email: string, example: `bob@example.com`;
+- role: string, available values: `owner | member`;
+- joinedAt: date string.
+
 ---
 
 ### API Endpoints
@@ -730,6 +745,503 @@ Notes:
 
 ---
 
+#### Teams
+All team endpoints require authorization: add `-b cookies.txt` to every request (see [Auth](#auth)).
+
+Access rules:
+- a user who is not a member of the team gets `404 TEAM_NOT_FOUND`, the same as for a team that does not exist. This is intentional: the API doesn't reveal which teams exist;
+- a member without enough rights gets `403 FORBIDDEN`;
+- a team always has at least one owner.
+
+| Action | owner | member | not a member |
+|---|---|---|---|
+| See the team and its members | ✅ | ✅ | 404 |
+| Add a member, change a role | ✅ | 403 | 404 |
+| Remove a member | ✅ | only themselves (leave the team) | 404 |
+| Delete the team | ✅ | 403 | 404 |
+
+##### 1. Create a team
+Method: `POST`
+
+URL: `{{HOST_NAME}}/teams` (f.e. `http://127.0.0.1:3000/teams`)
+
+Body (`JSON`)
+A JSON object with fields:
+- name (required). Trimmed, 1-100 symbols.
+
+Example:
+```
+{
+  "name": "Support"
+}
+```
+
+Response: 201, `JSON`, header `Location: /teams/:teamId`
+
+Example:
+```
+{
+  "data": {
+    "id": "string",
+    "name": "Support",
+    "createdAt": "2026-12-14T11:19:42.562Z",
+    "updatedAt": "2026-12-14T11:19:42.562Z"
+  }
+}
+```
+
+Response: 400, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Request body is invalid.",
+    "details": [
+      { "field": "name", "message": "Team name is required" }
+    ]
+  }
+}
+```
+
+Testing:
+```
+curl -i -b cookies.txt -X POST http://127.0.0.1:3000/teams \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Support"}'
+```
+
+Notes:
+- the user who creates the team becomes its `owner`;
+- the team and the owner membership are created atomically in one query.
+
+---
+##### 2. My teams
+Method: `GET`
+
+URL: `{{HOST_NAME}}/teams` (f.e. `http://127.0.0.1:3000/teams`)
+
+Response: 200, `JSON`
+
+Example:
+```
+{
+  "data": [
+    {
+      "id": "string",
+      "name": "Support",
+      "createdAt": "2026-12-14T11:19:42.562Z",
+      "updatedAt": "2026-12-14T11:19:42.562Z",
+      "role": "owner"
+    }
+  ]
+}
+```
+
+Testing: `curl -i -b cookies.txt http://127.0.0.1:3000/teams`
+
+Notes:
+- returns only the teams where the current user is a member, newest first;
+- no pagination: a user is expected to have a few teams.
+
+---
+##### 3. Team
+Method: `GET`
+
+URL: `{{HOST_NAME}}/teams/:teamId` (f.e. `http://127.0.0.1:3000/teams/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b`)
+
+Response: 200, `JSON`
+
+Example:
+```
+{
+  "data": {
+    "id": "string",
+    "name": "Support",
+    "createdAt": "2026-12-14T11:19:42.562Z",
+    "updatedAt": "2026-12-14T11:19:42.562Z",
+    "role": "member"
+  }
+}
+```
+
+Response: 404, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "TEAM_NOT_FOUND",
+    "message": "Team is not found."
+  }
+}
+```
+
+Testing: `curl -i -b cookies.txt http://127.0.0.1:3000/teams/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b`
+
+---
+##### 4. Delete a team
+Method: `DELETE`
+
+URL: `{{HOST_NAME}}/teams/:teamId` (f.e. `http://127.0.0.1:3000/teams/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b`)
+
+Only for owners.
+
+Response: 204, No Content
+
+Response: 403, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "FORBIDDEN",
+    "message": "Operation is forbidden."
+  }
+}
+```
+
+Response: 404, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "TEAM_NOT_FOUND",
+    "message": "Team is not found."
+  }
+}
+```
+
+Testing:
+```
+curl -i -b cookies.txt -X DELETE http://127.0.0.1:3000/teams/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b
+```
+
+Notes:
+- all memberships of the team are removed with it.
+
+---
+##### 5. Team members
+Method: `GET`
+
+URL: `{{HOST_NAME}}/teams/:teamId/members` (f.e. `http://127.0.0.1:3000/teams/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b/members`)
+
+Response: 200, `JSON`
+
+Example:
+```
+{
+  "data": [
+    {
+      "userId": "string",
+      "email": "bob@example.com",
+      "role": "owner",
+      "joinedAt": "2026-12-14T11:19:42.562Z"
+    }
+  ]
+}
+```
+
+Response: 404, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "TEAM_NOT_FOUND",
+    "message": "Team is not found."
+  }
+}
+```
+
+Testing: `curl -i -b cookies.txt http://127.0.0.1:3000/teams/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b/members`
+
+---
+##### 6. Add a team member
+Method: `POST`
+
+URL: `{{HOST_NAME}}/teams/:teamId/members` (f.e. `http://127.0.0.1:3000/teams/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b/members`)
+
+Only for owners.
+
+Body (`JSON`)
+A JSON object with fields:
+- email (required). Email of a registered user, max 254 symbols;
+- role (optional). `owner | member`, default `member`.
+
+Example:
+```
+{
+  "email": "bob@example.com",
+  "role": "member"
+}
+```
+
+Response: 201, `JSON`
+
+Example:
+```
+{
+  "data": {
+    "userId": "string",
+    "email": "bob@example.com",
+    "role": "member",
+    "joinedAt": "2026-12-14T11:19:42.562Z"
+  }
+}
+```
+
+Response: 400, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Request body is invalid.",
+    "details": [
+      { "field": "email", "message": "Email is required." }
+    ]
+  }
+}
+```
+
+Response: 403, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "FORBIDDEN",
+    "message": "Operation is forbidden."
+  }
+}
+```
+
+Response: 404, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "USER_NOT_FOUND",
+    "message": "User not found"
+  }
+}
+```
+
+Response: 404, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "TEAM_NOT_FOUND",
+    "message": "Team is not found."
+  }
+}
+```
+
+Response: 409, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "ALREADY_MEMBER",
+    "message": "User is already member of the team."
+  }
+}
+```
+
+Testing:
+```
+curl -i -b cookies.txt -X POST http://127.0.0.1:3000/teams/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b/members \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"bob@example.com"}'
+```
+
+Notes:
+- email is trimmed and converted to lower case before the search;
+- the user must be registered (`POST /users`); invitations are not supported yet.
+
+---
+##### 7. Change a member role
+Method: `PATCH`
+
+URL: `{{HOST_NAME}}/teams/:teamId/members/:userId` (f.e. `http://127.0.0.1:3000/teams/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b/members/04f1ee62-4ee5-7b74-8b7a-fbca80babe43`)
+
+Only for owners.
+
+Body (`JSON`)
+A JSON object with fields:
+- role (required). `owner | member`.
+
+Example:
+```
+{
+  "role": "owner"
+}
+```
+
+Response: 200, `JSON`
+
+Example:
+```
+{
+  "data": {
+    "userId": "string",
+    "email": "bob@example.com",
+    "role": "owner",
+    "joinedAt": "2026-12-14T11:19:42.562Z"
+  }
+}
+```
+
+Response: 400, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Request body is invalid.",
+    "details": [
+      { "field": "role", "message": "Role can be one of the values: member, owner" }
+    ]
+  }
+}
+```
+
+Response: 403, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "FORBIDDEN",
+    "message": "Operation is forbidden."
+  }
+}
+```
+
+Response: 404, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "MEMBER_NOT_FOUND",
+    "message": "Member is not found."
+  }
+}
+```
+
+Response: 404, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "TEAM_NOT_FOUND",
+    "message": "Team is not found."
+  }
+}
+```
+
+Response: 409, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "LAST_OWNER",
+    "message": "User is the last owner of the team."
+  }
+}
+```
+
+Testing:
+```
+curl -i -b cookies.txt -X PATCH http://127.0.0.1:3000/teams/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b/members/04f1ee62-4ee5-7b74-8b7a-fbca80babe43 \
+  -H 'Content-Type: application/json' \
+  -d '{"role":"owner"}'
+```
+
+Notes:
+- the last owner can't be demoted, the request returns `409 LAST_OWNER`;
+- concurrent role changes in one team are processed one by one, so two owners can't demote each other at the same time and leave the team without an owner.
+
+---
+##### 8. Remove a team member
+Method: `DELETE`
+
+URL: `{{HOST_NAME}}/teams/:teamId/members/:userId` (f.e. `http://127.0.0.1:3000/teams/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b/members/04f1ee62-4ee5-7b74-8b7a-fbca80babe43`)
+
+Owners can remove any member. A member can remove only themselves (leave the team).
+
+Response: 204, No Content
+
+Response: 403, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "FORBIDDEN",
+    "message": "Operation is forbidden."
+  }
+}
+```
+
+Response: 404, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "MEMBER_NOT_FOUND",
+    "message": "Member is not found."
+  }
+}
+```
+
+Response: 404, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "TEAM_NOT_FOUND",
+    "message": "Team is not found."
+  }
+}
+```
+
+Response: 409, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "LAST_OWNER",
+    "message": "User is the last owner of the team."
+  }
+}
+```
+
+Testing:
+```
+curl -i -b cookies.txt -X DELETE http://127.0.0.1:3000/teams/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b/members/04f1ee62-4ee5-7b74-8b7a-fbca80babe43
+```
+
+Notes:
+- the last owner can't leave the team: promote another member first or delete the team.
+
+---
+
 ### Logging and unknown requests processing
 Every API call is logged in the next format: `[METHOD] /route`.
 For example: `GET /health`.
@@ -774,6 +1286,11 @@ There are other codes that are not covered by the general handler and have their
 - NOT_FOUND
 - INVALID_CREDENTIALS
 - UNAUTHORIZED
+- FORBIDDEN
+- TEAM_NOT_FOUND
+- MEMBER_NOT_FOUND
+- ALREADY_MEMBER
+- LAST_OWNER
 
 ### Auto tests
 The project has API tests and unit tests for helpers. To run tests locally, use:
