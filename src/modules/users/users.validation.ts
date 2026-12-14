@@ -2,6 +2,7 @@ import type { ZodSafeParseResult } from 'zod';
 import * as z from 'zod';
 
 import { decodeCursor } from '#shared/cursor.ts';
+import { emailSchema } from '#shared/validation.ts';
 
 // users list
 const userListQuerySchema = z.object({
@@ -26,7 +27,7 @@ const validateUserListQuery = (data: unknown) => {
 
 // create user
 const createUserSchema = z.object({
-  email: z.string('Email is required.').trim().toLowerCase().max(254).pipe(z.email()),
+  email: emailSchema,
   password: z
     .string('Password is required.')
     .min(15, 'The minimum password length is 15 symbols.')

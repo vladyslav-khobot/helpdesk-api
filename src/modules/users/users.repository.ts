@@ -51,6 +51,19 @@ export const getUser = async (id: string): Promise<IUser | null> => {
   return rows.length ? adaptUserFromRow(rows[0]) : null;
 };
 
+export const getUserByEmail = async (email: string): Promise<IUser | null> => {
+  const { rows } = await pool.query<IUserRow>(
+    `
+      SELECT id, email, created_at, updated_at
+      FROM users
+      WHERE email = $1
+    `,
+    [email],
+  );
+
+  return rows.length ? adaptUserFromRow(rows[0]) : null;
+};
+
 export const createUser = async ({ email, passwordHash }: IModifyUserPayload): Promise<IUser | null> => {
   try {
     const { rows } = await pool.query<IUserRow>(
