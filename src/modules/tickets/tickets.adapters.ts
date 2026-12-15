@@ -3,6 +3,7 @@ import type { ITicket, ITicketListItem, ITicketListItemRow, ITicketRow } from '.
 export const adaptTicketFromRow = (row: ITicketRow): ITicket => {
   return {
     id: row.id,
+    teamId: row.team_id,
     title: row.title,
     description: row.description,
     status: row.status,
@@ -15,6 +16,7 @@ export const adaptTicketFromRow = (row: ITicketRow): ITicket => {
 export const adaptTicketsFromRows = (rows: ITicketListItemRow[]): ITicketListItem[] => {
   return rows.map(row => ({
     id: row.id,
+    teamId: row.team_id,
     title: row.title,
     description: row.description,
     status: row.status,

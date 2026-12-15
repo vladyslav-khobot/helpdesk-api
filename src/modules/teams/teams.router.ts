@@ -1,6 +1,7 @@
 import { Router } from 'express';
 
 import { sendUnauthorized } from '#modules/auth/auth.helpers.ts';
+import { ticketsRouter } from '#modules/tickets/tickets.router.ts';
 import { requireTeamMember } from '#middlewares/requireTeamMember.ts';
 import { sendForbidden, sendValidationError } from '#shared/helpers.ts';
 
@@ -12,6 +13,8 @@ import { validateCreateTeamData } from './teams.validation.ts';
 export const teamsRouter = Router();
 
 teamsRouter.use('/:teamId', requireTeamMember);
+
+teamsRouter.use('/:teamId/tickets', ticketsRouter);
 
 teamsRouter.get('/', async (req, res) => {
   const user = req.currentUser;

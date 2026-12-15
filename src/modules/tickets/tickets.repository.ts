@@ -12,6 +12,7 @@ import type {
 import { adaptTicketFromRow, adaptTicketsFromRows } from './tickets.adapters.ts';
 
 export const getTickets = async ({
+  teamId,
   limit,
   cursor,
   status,
@@ -19,6 +20,10 @@ export const getTickets = async ({
 }: ITicketsListFilter): Promise<ITicketListResponse> => {
   const conditions: string[] = [];
   const values: unknown[] = [];
+
+  // team
+  values.push(teamId);
+  conditions.push(`team_id = $${values.length}`);
 
   if (status) {
     values.push(status);
@@ -44,7 +49,7 @@ export const getTickets = async ({
 
   const { rows } = await pool.query<ITicketListItemRow>(
     `
-        SELECT id, title, description, status, priority, created_at, updated_at,
+        SELECT id, team_id, title, description, status, priority, created_at, updated_at,
             (SELECT count(*) FROM ticket_comments c WHERE c.ticket_id = t.id) AS comments_count
         FROM tickets t
         ${where}
@@ -60,52 +65,52 @@ export const getTickets = async ({
   return { items, hasMore };
 };
 
-export const getTicketByID = async (id: string): Promise<ITicket | null> => {
+export const getTicketByID = async (teamId: string, ticketId: string): Promise<ITicket | null> => {
   const { rows } = await pool.query<ITicketRow>(
     `
-        SELECT id, title, description, status, priority, created_at, updated_at
+        SELECT id, team_id, title, description, status, priority, created_at, updated_at
         FROM tickets
-        WHERE id = $1
+        WHERE team_id = $1 AND id = $2
     `,
-    [id]
+    [teamId, ticketId]
   );
 
   return rows.length ? adaptTicketFromRow(rows[0]) : null;
 };
 
-export const createTicket = async ({ title, description, priority }: TCreateTicketData): Promise<ITicket> => {
+export const createTicket = async (teamId: string, { title, description, priority }: TCreateTicketData): Promise<ITicket> => {
   const { rows } = await pool.query<ITicketRow>(
     `
-        INSERT INTO tickets (title, description, priority)
-        VALUES ($1, $2, $3)
-        RETURNING id, title, description, status, priority, created_at, updated_at
+        INSERT INTO tickets (team_id, title, description, priority)
+        VALUES ($1, $2, $3, $4)
+        RETURNING id, team_id, title, description, status, priority, created_at, updated_at
     `,
-    [title, description, priority]
+    [teamId, title, description, priority]
   );
 
   return adaptTicketFromRow(rows[0]);
 };
 
-export const updateTicket = async (id: string, { title, description, status, priority }: TUpdateTicketData): Promise<ITicket | null> => {
+export const updateTicket = async (teamId: string, ticketId: string, { title, description, status, priority }: TUpdateTicketData): Promise<ITicket | null> => {
   const { rows } = await pool.query<ITicketRow>(`
         UPDATE tickets
         SET title = $1, description = $2, status = $3, priority = $4, updated_at = now()
-        WHERE id = $5
-        RETURNING id, title, description, status, priority, created_at, updated_at
+        WHERE team_id = $5 AND id = $6
+        RETURNING id, team_id, title, description, status, priority, created_at, updated_at
     `,
-    [title, description, status, priority, id]
+    [title, description, status, priority, teamId, ticketId]
   );
 
   return rows.length ? adaptTicketFromRow(rows[0]) : null;
 };
 
-export const deleteTicket = async (id: string): Promise<boolean> => {
+export const deleteTicket = async (teamId: string, ticketId: string): Promise<boolean> => {
   const { rowCount } = await pool.query(
     `
         DELETE FROM tickets
-        WHERE id = $1
+        WHERE team_id = $1 AND id = $2
     `,
-    [id]
+    [teamId, ticketId]
   );
 
   return !!rowCount;

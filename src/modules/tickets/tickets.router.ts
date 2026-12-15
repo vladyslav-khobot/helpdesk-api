@@ -1,6 +1,8 @@
 import { Router } from 'express';
 
+import { sendTeamNotFound } from '#modules/teams/teams.helpers.ts';
 import { encodeCursor } from '#shared/cursor.ts';
+import { sendForbidden } from '#shared/helpers.ts';
 import type { IValidationError } from '#shared/types.ts';
 import { getValidationErrorDetails, validateID } from '#utils/validation.ts';
 
@@ -9,9 +11,15 @@ import { getTickets, getTicketByID, createTicket, updateTicket, deleteTicket } f
 import { validateTicketsListQuery, validateCreateTicketData, validateUpdateTicketData } from './tickets.validation.ts';
 import { sendTicketNotFound } from './tickets.helpers.ts';
 
-export const ticketsRouter = Router();
+export const ticketsRouter = Router({ mergeParams: true });
 
 ticketsRouter.get('/', async (req, res) => {
+  const team = req.membershipTeam;
+  if (!team) {
+    sendTeamNotFound(res);
+    return;
+  }
+
   const { data, error } = validateTicketsListQuery(req.query);
   if (error) {
     res.status(400).json({
@@ -24,7 +32,7 @@ ticketsRouter.get('/', async (req, res) => {
     return;
   }
 
-  const { items, hasMore } = await getTickets(data);
+  const { items, hasMore } = await getTickets({ teamId: team.id, ...data });
   const last = items.at(-1);
   const nextCursor = hasMore && last
     ? encodeCursor(last.createdAt, last.id)
@@ -33,14 +41,20 @@ ticketsRouter.get('/', async (req, res) => {
   res.status(200).json({ data: items, meta: { nextCursor } });
 });
 
-ticketsRouter.get('/:id', async (req, res) => {
-  const { data, error } = validateID(req.params.id);
+ticketsRouter.get('/:ticketId', async (req, res) => {
+  const team = req.membershipTeam;
+  if (!team) {
+    sendTeamNotFound(res);
+    return;
+  }
+
+  const { data, error } = validateID(req.params.ticketId);
   if (!data || error) {
     sendTicketNotFound(res);
     return;
   }
 
-  const ticket = await getTicketByID(data.id);
+  const ticket = await getTicketByID(team.id, data.id);
   if (!ticket) {
     sendTicketNotFound(res);
     return;
@@ -50,6 +64,12 @@ ticketsRouter.get('/:id', async (req, res) => {
 });
 
 ticketsRouter.post('/', async (req, res) => {
+  const team = req.membershipTeam;
+  if (!team) {
+    sendTeamNotFound(res);
+    return;
+  }
+
   const { data, error } = validateCreateTicketData(req.body);
   if (error) {
     res.status(400).json({
@@ -62,16 +82,22 @@ ticketsRouter.post('/', async (req, res) => {
     return;
   }
 
-  const newTicket = await createTicket(data);
+  const newTicket = await createTicket(team.id, data);
 
   res
     .status(201)
-    .location(`/tickets/${newTicket.id}`)
+    .location(`/teams/${team.id}/tickets/${newTicket.id}`)
     .json({ data: newTicket });
 });
 
-ticketsRouter.put('/:id', async (req, res) => {
-  const idValidationResult = validateID(req.params.id);
+ticketsRouter.put('/:ticketId', async (req, res) => {
+  const team = req.membershipTeam;
+  if (!team) {
+    sendTeamNotFound(res);
+    return;
+  }
+
+  const idValidationResult = validateID(req.params.ticketId);
   if (!idValidationResult.data || idValidationResult.error) {
     sendTicketNotFound(res);
     return;
@@ -91,7 +117,7 @@ ticketsRouter.put('/:id', async (req, res) => {
     return;
   }
 
-  const ticket = await updateTicket(id, data);
+  const ticket = await updateTicket(team.id, id, data);
   if (!ticket) {
     sendTicketNotFound(res);
     return;
@@ -102,8 +128,19 @@ ticketsRouter.put('/:id', async (req, res) => {
     .json({ data: ticket });
 });
 
-ticketsRouter.delete('/:id', async (req, res) => {
-  const idValidationResult = validateID(req.params.id);
+ticketsRouter.delete('/:ticketId', async (req, res) => {
+  const team = req.membershipTeam;
+  if (!team) {
+    sendTeamNotFound(res);
+    return;
+  }
+
+  if (team.role !== 'owner') {
+    sendForbidden(res);
+    return;
+  }
+
+  const idValidationResult = validateID(req.params.ticketId);
   if (!idValidationResult.data || idValidationResult.error) {
     sendTicketNotFound(res);
     return;
@@ -111,7 +148,7 @@ ticketsRouter.delete('/:id', async (req, res) => {
 
   const id = idValidationResult.data.id;
 
-  const isSucceed = await deleteTicket(id);
+  const isSucceed = await deleteTicket(team.id, id);
   if (!isSucceed) {
     sendTicketNotFound(res);
     return;
@@ -120,4 +157,4 @@ ticketsRouter.delete('/:id', async (req, res) => {
   res.status(204).end();
 });
 
-ticketsRouter.use('/:ticketID/comments', ticketCommentsRouter);
+ticketsRouter.use('/:ticketId/comments', ticketCommentsRouter);

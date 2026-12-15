@@ -15,7 +15,7 @@ interface IComment {
 }
 
 interface ICommentRequestParams {
-  ticketID: string;
+  ticketId: string;
 }
 
 interface ICommentRequestWithIDParams extends ICommentRequestParams {

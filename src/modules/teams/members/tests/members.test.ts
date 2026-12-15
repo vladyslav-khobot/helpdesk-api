@@ -285,7 +285,7 @@ describe('PATCH /teams/:teamId/members/:userId', () => {
   it('keeps one owner when two owners demote each other at the same time', async () => {
     // repeated: a race does not show up on every run
     for (let i = 0; i < 5; i++) {
-      await pool.query('TRUNCATE users, teams, team_members, sessions');
+      await pool.query('TRUNCATE users, teams, team_members, sessions, tickets, ticket_comments');
 
       const { agent: annaAgent, user: anna } = await loginAs({ email: ANNA });
       const { agent: bobAgent, user: bob } = await loginAs({ email: BOB });
@@ -411,7 +411,7 @@ describe('DELETE /teams/:teamId/members/:userId', () => {
 
   it('keeps one owner when two owners remove each other at the same time', async () => {
     for (let i = 0; i < 5; i++) {
-      await pool.query('TRUNCATE users, teams, team_members, sessions');
+      await pool.query('TRUNCATE users, teams, team_members, sessions, tickets, ticket_comments');
 
       const { agent: annaAgent, user: anna } = await loginAs({ email: ANNA });
       const { agent: bobAgent, user: bob } = await loginAs({ email: BOB });

@@ -22,9 +22,13 @@ SELECT :tickets - :imported AS unique_tickets \gset
 -- 1. repeating random numbers
 SELECT setseed(0.42);
 
--- 2. tickets with unique `created_at`
-INSERT INTO tickets (title, description, status, priority, created_at)
+-- 2. create test team
+INSERT INTO teams (name) VALUES ('Load test team') RETURNING id AS team_id \gset
+
+-- 3. tickets with unique `created_at`
+INSERT INTO tickets (team_id, title, description, status, priority, created_at)
 SELECT
+  :'team_id',
   'Ticket ' || g,
   'Test ticket ' || g,
   CASE
@@ -43,15 +47,16 @@ FROM (
   FROM generate_series(1, :unique_tickets) AS g
 ) AS src;
 
--- 3. part of tickets with same `created_at`
-INSERT INTO tickets (title, description, status)
+-- 4. part of tickets with same `created_at`
+INSERT INTO tickets (team_id, title, description, status)
 SELECT
+  :'team_id',
   'Ticket ' || (g + :unique_tickets),
   'Imported ticket ' || g,
   'closed'
 FROM generate_series(1, :imported) as g;
 
--- 4. comments - 0-4 for every ticket, evenly
+-- 5. comments - 0-4 for every ticket, evenly
 INSERT INTO ticket_comments (ticket_id, body, created_at)
 SELECT t.id, 'Comment ' || n, t.created_at + n * interval '1 minute'
 FROM (
@@ -60,7 +65,7 @@ FROM (
 ) as t
 CROSS JOIN LATERAL generate_series(1, t.k) AS n;
 
--- 5. 3 tickets with 300 comments
+-- 6. 3 tickets with 300 comments
 INSERT INTO ticket_comments (ticket_id, body, created_at)
 SELECT t.id, 'Test comment ' || n, t.created_at + n * interval '1 second'
 FROM (
@@ -71,10 +76,10 @@ FROM (
 ) AS t
 CROSS JOIN generate_series(1, 300) AS n;
 
--- 6. Planner statistics
+-- 7. Planner statistics
 VACUUM ANALYSE tickets, ticket_comments;
 
--- 7. General check
+-- 8. General check
 \echo 'Statuses:'
 SELECT status, count(*) AS tickets, round(100.0 * count(*) / sum(count(*)) OVER (), 2) AS pct
 FROM tickets

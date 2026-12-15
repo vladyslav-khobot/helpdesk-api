@@ -1,31 +1,38 @@
 import type { Request } from 'express';
 import { Router } from 'express';
 
-import { sendTicketNotFound } from '#modules/tickets/tickets.helpers.ts';
-import { getTicketByID } from '#modules/tickets/tickets.repository.ts';
+import { sendTeamNotFound } from '#modules/teams/teams.helpers.ts';
 import type { IValidationError } from '#shared/types.ts';
 import { getValidationErrorDetails, validateID } from '#utils/validation.ts';
 
+import { sendTicketNotFound } from '../tickets.helpers.ts';
+import { getTicketByID } from '../tickets.repository.ts';
 import { sendCommentNotFound } from './comments.helpers.ts';
 import { createTicketComment, deleteTicketComment, getTicketComments } from './comments.repository.ts';
 import type { ICommentRequestWithIDParams, ICommentRequestParams } from './comments.types.ts';
 import { validateCreateCommentData } from './comments.validation.ts';
 
-const getExistingTicketID = async (id: string): Promise<string> => {
-  const { data, error } = validateID(id);
+const getExistingTicketID = async (teamId: string, ticketId: string): Promise<string> => {
+  const { data, error } = validateID(ticketId);
   if (!data || error) {
     return '';
   }
 
   const ticketID = data.id;
-  const ticket = await getTicketByID(data.id);
+  const ticket = await getTicketByID(teamId, data.id);
   return ticket ? ticketID : '';
 };
 
 export const ticketCommentsRouter = Router({ mergeParams: true });
 
 ticketCommentsRouter.get('/', async (req: Request<ICommentRequestParams>, res) => {
-  const ticketID = await getExistingTicketID(req.params.ticketID);
+  const membershipTeam = req.membershipTeam;
+  if (!membershipTeam) {
+    sendTeamNotFound(res);
+    return;
+  }
+
+  const ticketID = await getExistingTicketID(membershipTeam.id, req.params.ticketId);
   if (!ticketID) {
     sendTicketNotFound(res);
     return;
@@ -36,8 +43,14 @@ ticketCommentsRouter.get('/', async (req: Request<ICommentRequestParams>, res) =
 });
 
 ticketCommentsRouter.post('/', async (req: Request<ICommentRequestParams>, res) => {
-  const { data: ticketIDData, error: ticketIDError } = validateID(req.params.ticketID);
-  if (!ticketIDData || ticketIDError) {
+  const membershipTeam = req.membershipTeam;
+  if (!membershipTeam) {
+    sendTeamNotFound(res);
+    return;
+  }
+
+  const ticketID = await getExistingTicketID(membershipTeam.id, req.params.ticketId);
+  if (!ticketID) {
     sendTicketNotFound(res);
     return;
   }
@@ -54,7 +67,6 @@ ticketCommentsRouter.post('/', async (req: Request<ICommentRequestParams>, res) 
     return;
   }
 
-  const ticketID = ticketIDData.id;
   const newComment = await createTicketComment(ticketID, data);
   if (!newComment) {
     sendTicketNotFound(res);
@@ -67,7 +79,13 @@ ticketCommentsRouter.post('/', async (req: Request<ICommentRequestParams>, res) 
 });
 
 ticketCommentsRouter.delete('/:id', async (req: Request<ICommentRequestWithIDParams>, res) => {
-  const ticketID = await getExistingTicketID(req.params.ticketID);
+  const membershipTeam = req.membershipTeam;
+  if (!membershipTeam) {
+    sendTeamNotFound(res);
+    return;
+  }
+
+  const ticketID = await getExistingTicketID(membershipTeam.id, req.params.ticketId);
   if (!ticketID) {
     sendTicketNotFound(res);
     return;
