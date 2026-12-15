@@ -7,7 +7,7 @@ import type { IUser } from '#modules/users/users.types.ts';
 import { adaptUserFromRow } from '#modules/users/users.adapters.ts';
 import { hashPassword } from '#modules/users/users.password.ts';
 
-type TTicketOverrides = Partial<Omit<ITicket, 'createdAt'>> & {
+type TTicketOverrides = Partial<Omit<ITicket, 'createdAt' | 'teamId'>> & {
   createdAt?: Date | string;
 };
 
@@ -18,12 +18,13 @@ type TUserOverrides = Partial<Omit<IUser, 'createdAt'>> & {
 
 export const DEFAULT_USER_PASSWORD = 'Rehy23_u&85757567458479!' as const;
 
-export const createTicket = async (overrides: TTicketOverrides = {}) => {
+// a ticket always belongs to a team, so teamId is required
+export const createTicket = async (teamId: string, overrides: TTicketOverrides = {}) => {
   const { rows } = await pool.query<ITicketRow>(
     `
-      INSERT INTO tickets (id, title, description, status, priority, created_at, updated_at)
-      VALUES (coalesce($1, uuidv7()), $2, $3, $4, $5, coalesce($6, now()), coalesce($7, now()))
-      RETURNING id, title, description, status, priority, created_at, updated_at
+      INSERT INTO tickets (id, title, description, status, priority, created_at, updated_at, team_id)
+      VALUES (coalesce($1, uuidv7()), $2, $3, $4, $5, coalesce($6, now()), coalesce($7, now()), $8)
+      RETURNING id, team_id, title, description, status, priority, created_at, updated_at
     `,
     [
       overrides.id ?? null,
@@ -33,6 +34,7 @@ export const createTicket = async (overrides: TTicketOverrides = {}) => {
       overrides.priority ?? 'medium',
       overrides.createdAt ?? null,
       overrides.updatedAt ?? null,
+      teamId,
     ]
   );
 

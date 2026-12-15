@@ -4,6 +4,7 @@ import type { TTicketStatus, TTicketPriority, TCreateTicketData, TUpdateTicketDa
 
 interface ITicketRow {
   id: string;
+  team_id: string;
   title: string;
   description: string;
   status: TTicketStatus;
@@ -18,6 +19,7 @@ interface ITicketListItemRow extends ITicketRow {
 
 interface ITicket {
   id: string;
+  teamId: string;
   title: string;
   description: string;
   status: TTicketStatus;
@@ -36,6 +38,7 @@ interface ITicketListResponse {
 }
 
 interface ITicketsListFilter {
+  teamId: string;
   limit: number;
   cursor?: ICursor;
   status?: TTicketStatus;

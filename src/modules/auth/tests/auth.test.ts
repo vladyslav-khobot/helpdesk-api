@@ -426,38 +426,47 @@ describe('POST /auth/logout', () => {
 });
 
 describe('Protected routes', () => {
-  it('GET /tickets returns 401 UNAUTHORIZED without a cookie', async () => {
+  it('GET /teams returns 401 UNAUTHORIZED without a cookie', async () => {
     const res = await request(app)
-      .get('/tickets')
+      .get('/teams')
       .expect(401);
 
     expect(res.body.error.code).toBe('UNAUTHORIZED');
   });
 
-  it('POST /tickets returns 401 without a cookie and creates nothing', async () => {
+  it('POST /teams returns 401 without a cookie and creates nothing', async () => {
     await request(app)
-      .post('/tickets')
-      .send({ title: 'New ticket', description: 'Some description' })
+      .post('/teams')
+      .send({ name: 'New team' })
       .expect(401);
 
-    const { rows } = await pool.query<{ count: number }>('SELECT count(*)::int AS count FROM tickets');
+    const { rows } = await pool.query<{ count: number }>('SELECT count(*)::int AS count FROM teams');
     expect(rows[0].count).toBe(0);
   });
 
-  it('GET /tickets returns 401 for an expired session', async () => {
+  // tickets are mounted inside /teams, so requireAuth covers them too
+  it('GET /teams/:teamId/tickets returns 401 without a cookie', async () => {
+    const res = await request(app)
+      .get(`/teams/${crypto.randomUUID()}/tickets`)
+      .expect(401);
+
+    expect(res.body.error.code).toBe('UNAUTHORIZED');
+  });
+
+  it('GET /teams returns 401 for an expired session', async () => {
     const { agent } = await loginAs({ email: EMAIL });
     await expireSessions();
 
     await agent
-      .get('/tickets')
+      .get('/teams')
       .expect(401);
   });
 
-  it('GET /tickets returns 200 with a valid session', async () => {
+  it('GET /teams returns 200 with a valid session', async () => {
     const { agent } = await loginAs({ email: EMAIL });
 
     await agent
-      .get('/tickets')
+      .get('/teams')
       .expect(200);
   });
 

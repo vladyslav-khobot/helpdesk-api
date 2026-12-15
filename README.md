@@ -47,10 +47,10 @@ The application uses PostgreSQL and Docker containers to work with database. To 
 - `npm run db:up` - starts the Docker containers and open the connection port for the database.
 - `npm run db:stop` - closes the connection and stop containers.
 - `npm run db:psql` - allows to enter the database and operate with its tables in terminal.
-- `npm run db:seed` - fills the `tickets` table with mock rows for testing purposes.
+- `npm run db:seed` - creates a demo user, a demo team and mock tickets with comments for testing purposes (see [Tickets](#tickets)).
 - `npm run db:migrate` - runs the `node-pg-migrate` script in the `db/migrations` folder. The exact command has to be passed manually, for example: `npm run db:migrate -- up`.
 - `npm run db:migrate:test` - runs the `node-pg-migrate` script in the `db/migrations` folder for the test database from `.env.test`. The exact command has to be passed manually, for example: `npm run db:migrate:test -- up`.
-- `npm run db:reset` - rolls back all migrations, applies them again, and if all finished with success - seeds the `tickets` table with test rows.
+- `npm run db:reset` - rolls back all migrations, applies them again, and if all finished with success - runs the seed.
 - `npm run db:reset:test` - rolls back all migrations and applies them again in the test database (from `.env.test`).
 
 **Important**: Docker uses credentials that were passed from environment variables when the volume was created for the first time.
@@ -61,9 +61,9 @@ If you would like to update one of `POSTGRES_` variables after the docker volume
 `docker compose down -v` - removes all containers **and all related data, including tables**.
 
 #### First run
-For the first application run, you have to call the next scripts to up connection and prefill the `tickets` table:
+For the first application run, you have to call the next scripts to up connection and prefill the database:
 - `npm run db:up`
-- `npm run db:reset` - reset and apply again all migrations, and seeds the `tickets` table with mock data. **DANGER** - removes all existing tickets data!
+- `npm run db:reset` - reset and apply again all migrations, and seeds the database with mock data. **DANGER** - removes all existing data!
 - `npm run start`
 
 ---
@@ -71,6 +71,7 @@ For the first application run, you have to call the next scripts to up connectio
 ### Ticket format
 
 - id: uuid string, example: `f47ac10b-58cc-4372-a567-0e02b2c3d479`;
+- teamId: uuid string, the team the ticket belongs to;
 - title: string;
 - description: string;
 - status: string, available values: `open | in_progress | closed`;
@@ -129,6 +130,87 @@ Example:
 ```
 
 Testing: `curl -i http://127.0.0.1:3000/health`
+
+---
+
+#### Users
+Registration doesn't require authorization: it is the first step to get an account.
+
+##### 1. Create user
+
+Method: `POST`
+
+URL: `{{HOST_NAME}}/users` (f.e. `http://127.0.0.1:3000/users`)
+
+Body (`JSON`)
+A JSON object with fields:
+- email (required). Max 254 symbols;
+- password (required) Min 15, max 64 symbols.
+
+Example:
+```
+{
+  "email": "bob@gmail.com",
+  "password": "BFHUbfhjkfgjbdjhbfe4ierjfg"
+}
+```
+
+Response: 201, `JSON`
+
+Example:
+```
+Response:
+{
+  "data": {
+    "id": "string",
+    "email": "string",
+    "createdAt": "2026-11-18T11:19:42.562Z",
+    "updatedAt": "2026-11-18T11:19:42.562Z"
+  }
+}
+```
+
+Response: 400, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Request body is invalid",
+    "details": [
+      { "field": "email", "message": "Email is required." }
+    ]
+  }
+}
+```
+
+Response: 409, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "EMAIL_TAKEN",
+    "message": "The passed email is already taken."
+  }
+}
+```
+
+Testing:
+```
+curl -i -X POST http://127.0.0.1:3000/users \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"string","password":"string"}'
+```
+
+Notes:
+- email will be trimmed and converted to lower case, so that `Bob@gmail.com` and `bob@gmail.com` - the same values;
+- if user with the passed email already exists in database - request will return `409` status;
+- passed password length will be validated. A new user will be created with the `argon2id` password hash which is never returned by API;
+- if one or more body fields are invalid - request will return `400` status.
+
+---
 
 #### Auth
 Some endpoints require authorization. These endpoints create, check and remove the user session.
@@ -262,486 +344,6 @@ Testing: `curl -i -b cookies.txt http://127.0.0.1:3000/auth/me`
 
 Notes:
 - helps to define if the current user is authorized.
-
-#### Tickets
-**Important**: requires authorization.
-
-To log in locally you can use the script above and then add `-b cookies.txt` to every tickets' request. Otherwise, requests will return `401 UNAUTHORIZED` status.
-
-##### 1. Tickets list
-Method: `GET`
-
-Query parameters:
-- limit: from 1 to 100 (default: 20). API returns `limit` rows max;
-- status: `open | in_progress | closed` (optional);
-- priority: `low | medium | high` (optional);
-- cursor: last base64 string returned by API in `"meta"` (optional, `null` on the last page).
-
-URL: `{{HOST_NAME}}/tickets` (f.e. `http://127.0.0.1:3000/tickets?limit=20&status=open&priority=medium&cursor=base64Url`)
-
-Response: 200, `JSON`
-
-Example:
-```
-{
-  "data": [
-    {
-      "id": "string",
-      "title": "string",
-      "description": "string",
-      "status": "open",
-      "priority": "medium",
-      "commentsCount": 3,
-      "createdAt": "2026-11-18T11:19:42.562Z",
-      "updatedAt": "2026-11-18T11:19:42.562Z"
-    }
-  ],
-  "meta": {
-    "nextCursor": "base64Url"
-  }
-}
-```
-
-Response: 400, `JSON`
-
-Example:
-```
-{
-  "error": {
-    "code": "VALIDATION_ERROR",
-    "message": "Query parameters are invalid",
-    "details": [
-      { "field": "limit", "message": "Too small: expected number to be >=1" }
-    ]
-  }
-}
-```
-
-Note: ticket item has aggregated `commentsCount` field. It's returned for the `list` endpoint only.
-
-Testing:
-
-- `curl -i 'http://127.0.0.1:3000/tickets?limit=10'`;
-- save current cursor from `meta` in response;
-- `curl -i 'http://127.0.0.1:3000/tickets?limit=10&cursor=ey...y39'`;
-
-##### 2. Ticket
-Method: `GET`
-
-URL: `{{HOST_NAME}}/tickets/:id` (f.e. `http://127.0.0.1:3000/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b`)
-
-Response: 200, `JSON`
-
-Example:
-```
-{
-  "data": {
-    "id": "string",
-    "title": "string",
-    "description": "string",
-    "status": "open",
-    "priority": "medium",
-    "createdAt": "2026-11-18T11:19:42.562Z",
-    "updatedAt": "2026-11-18T11:19:42.562Z"
-  }
-}
-```
-
-Response: 404, `JSON`
-
-Example:
-```
-{
-  "error": {
-    "code": "TICKET_NOT_FOUND",
-    "message": "Ticket not found"
-  }
-}
-```
-
-Testing: `curl -i http://127.0.0.1:3000/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b`
-
-##### 3. Create a ticket
-Method: `POST`
-
-URL: `{{HOST_NAME}}/tickets` (f.e. `http://127.0.0.1:3000/tickets`)
-
-Body (`JSON`)
-A JSON object with fields:
-- title (required);
-- description (required).
-- priority (optional, `medium` by default).
-
-Example:
-```
-{
-  "title": "string",
-  "description": "string"
-}
-```
-
-Response: 201, `JSON`
-
-Example:
-```
-Headers:
-Location: /tickets/<id>
-
-Response:
-{
-  "data": {
-    "id": "string",
-    "title": "string",
-    "description": "string",
-    "status": "open",
-    "priority": "medium",
-    "createdAt": "2026-11-18T11:19:42.562Z",
-    "updatedAt": "2026-11-18T11:19:42.562Z"
-  }
-}
-```
-
-Response: 400, `JSON`
-
-Example:
-```
-{
-  "error": {
-    "code": "VALIDATION_ERROR",
-    "message": "Request body is invalid",
-    "details": [
-      { "field": "title", "message": "Title is required" }
-    ]
-  }
-}
-```
-
-Testing:
-```
-curl -i -X POST http://127.0.0.1:3000/tickets \
-  -H 'Content-Type: application/json' \
-  -d '{"title":"string","description":"string"}'
-```
-
-Notes:
-- the new ticket will be available by `/tickets/:id` route;
-- body values will be validated and trimmed before the ticket creation;
-- if one or more body fields are invalid - request will return `400` status.
-
-##### 4. Update a ticket
-Method: `PUT`
-
-URL: `{{HOST_NAME}}/tickets/:id` (f.e. `http://127.0.0.1:3000/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b`)
-
-Body (`JSON`)
-A JSON object with fields:
-- title (required);
-- description (required);
-- status (required).
-
-Example:
-```
-{
-  "title": "string",
-  "description": "string",
-  "status": "open",
-  "priority": "medium"
-}
-```
-
-Response: 200, `JSON`
-
-Example:
-```
-Response:
-{
-  "data": {
-    "id": "string",
-    "title": "string",
-    "description": "string",
-    "status": "open",
-    "priority": "medium",
-    "createdAt": "2026-11-18T11:19:42.562Z",
-    "updatedAt": "2026-11-18T11:19:42.562Z"
-  }
-}
-```
-
-Response: 400, `JSON`
-
-Example:
-```
-{
-  "error": {
-    "code": "VALIDATION_ERROR",
-    "message": "Request body is invalid",
-    "details": [
-      { "field": "title", "message": "Title is required" }
-    ]
-  }
-}
-```
-
-Response: 404, `JSON`
-
-Example:
-```
-{
-  "error": {
-    "code": "TICKET_NOT_FOUND",
-    "message": "Ticket not found"
-  }
-}
-```
-
-Testing:
-```
-curl -i -X PUT http://127.0.0.1:3000/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b \
-  -H 'Content-Type: application/json' \
-  -d '{"title":"string","description":"string","status":"string"}'
-```
-
-Notes:
-- body values will be validated and trimmed before the ticket update;
-- if one or more body fields are invalid - request will return `400` status.
-
-##### 5. Delete a ticket
-Method: `DELETE`
-
-URL: `{{HOST_NAME}}/tickets/:id` (f.e. `http://127.0.0.1:3000/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b`)
-
-Response: 204, No Content
-
-Response: 404, `JSON`
-
-Example:
-```
-{
-  "error": {
-    "code": "TICKET_NOT_FOUND",
-    "message": "Ticket not found"
-  }
-}
-```
-
-Testing: 
-```
-curl -i -X DELETE http://127.0.0.1:3000/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b
-```
----
-##### 6. Ticket comments
-Method: `GET`
-
-URL: `{{HOST_NAME}}/tickets/:id/comments` (f.e. `http://127.0.0.1:3000/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b/comments`)
-
-Response: 200, `JSON`
-
-Example:
-```
-{
-  "data": [
-    {
-      "id": "string",
-      "ticketId": "string",
-      "body": "string",
-      "createdAt": "2026-11-18T11:19:42.562Z"
-    }
-  ]
-}
-```
-
-Response: 404, `JSON`
-
-Example:
-```
-{
-  "error": {
-    "code": "TICKET_NOT_FOUND",
-    "message": "Ticket not found"
-  }
-}
-```
-
-Testing: `curl -i http://127.0.0.1:3000/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b/comments`
-
-##### 7. Create a ticket comment
-Method: `POST`
-
-URL: `{{HOST_NAME}}/tickets/:id/comments` (f.e. `http://127.0.0.1:3000/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b/comments`)
-
-Body (`JSON`)
-A JSON object with fields:
-- body (required).
-
-Example:
-```
-{
-  "body": "string"
-}
-```
-
-Response: 201, `JSON`
-
-Example:
-```
-{
-  "data": {
-    "id": "string",
-    "ticketId": "string",
-    "body": "string",
-    "createdAt": "2026-11-18T11:19:42.562Z"
-  }
-}
-```
-
-Response: 400, `JSON`
-
-Example:
-```
-{
-  "error": {
-    "code": "VALIDATION_ERROR",
-    "message": "Request body is invalid",
-    "details": [
-      { "field": "body", "message": "Comment body is required" }
-    ]
-  }
-}
-```
-
-Response: 404, `JSON`
-
-Example:
-```
-{
-  "error": {
-    "code": "TICKET_NOT_FOUND",
-    "message": "Ticket not found"
-  }
-}
-```
-
-Testing:
-```
-curl -i -X POST http://127.0.0.1:3000/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b/comments \
-  -H 'Content-Type: application/json' \
-  -d '{"body":"string"}'
-```
-
-Notes:
-- body values will be validated and trimmed before the comment creation;
-- if fields are invalid - request will return `400` status.
-
-##### 8. Delete a ticket comment
-Method: `DELETE`
-
-URL: `{{HOST_NAME}}/tickets/:id/comments/:commentId` (f.e. `http://127.0.0.1:3000/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b/comments/04f1ee62-4ee5-7b74-8b7a-fbca80babe43`)
-
-Response: 204, No Content
-
-Response: 404, `JSON`
-
-Example:
-```
-{
-  "error": {
-    "code": "TICKET_NOT_FOUND",
-    "message": "Ticket not found"
-  }
-}
-```
-
-```
-{
-  "error": {
-    "code": "TICKET_COMMENT_NOT_FOUND",
-    "message": "Ticket comment not found"
-  }
-}
-```
-
-Testing:
-```
-curl -i -X DELETE http://127.0.0.1:3000/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b/comments/04f1ee62-4ee5-7b74-8b7a-fbca80babe43
-```
-
----
-
-#### Users
-
-##### 1. Create user
-
-Method: `POST`
-
-URL: `{{HOST_NAME}}/users` (f.e. `http://127.0.0.1:3000/users`)
-
-Body (`JSON`)
-A JSON object with fields:
-- email (required). Max 254 symbols;
-- password (required) Min 15, max 64 symbols.
-
-Example:
-```
-{
-  "email": "bob@gmail.com",
-  "password": "BFHUbfhjkfgjbdjhbfe4ierjfg"
-}
-```
-
-Response: 201, `JSON`
-
-Example:
-```
-Response:
-{
-  "data": {
-    "id": "string",
-    "email": "string",
-    "createdAt": "2026-11-18T11:19:42.562Z",
-    "updatedAt": "2026-11-18T11:19:42.562Z"
-  }
-}
-```
-
-Response: 400, `JSON`
-
-Example:
-```
-{
-  "error": {
-    "code": "VALIDATION_ERROR",
-    "message": "Request body is invalid",
-    "details": [
-      { "field": "email", "message": "Email is required." }
-    ]
-  }
-}
-```
-
-Response: 409, `JSON`
-
-Example:
-```
-{
-  "error": {
-    "code": "EMAIL_TAKEN",
-    "message": "The passed email is already taken."
-  }
-}
-```
-
-Testing:
-```
-curl -i -X POST http://127.0.0.1:3000/users \
-  -H 'Content-Type: application/json' \
-  -d '{"email":"string","password":"string"}'
-```
-
-Notes:
-- email will be trimmed and converted to lower case, so that `Bob@gmail.com` and `bob@gmail.com` - the same values;
-- if user with the passed email already exists in database - request will return `409` status;
-- passed password length will be validated. A new user will be created with the `argon2id` password hash which is never returned by API;
-- if one or more body fields are invalid - request will return `400` status.
 
 ---
 
@@ -1242,6 +844,455 @@ Notes:
 
 ---
 
+#### Tickets
+Tickets belong to a team, so every ticket URL starts with the team: `/teams/:teamId/tickets`. All ticket endpoints require authorization: add `-b cookies.txt` to every request (see [Auth](#auth)).
+
+Access rules:
+- the team is taken only from the URL. A `teamId` field in the request body is ignored, and a ticket never moves to another team;
+- a user who is not a member of the team gets `404 TEAM_NOT_FOUND` (see [Teams](#teams));
+- a ticket or a comment of another team returns `404 TICKET_NOT_FOUND`, even if the user is a member of the team in the URL;
+- when a team is deleted, its tickets and their comments are deleted too.
+
+| Action | owner | member | not a member |
+|---|---|---|---|
+| Create, see and update tickets | ✅ | ✅ | 404 |
+| Delete a ticket | ✅ | 403 | 404 |
+| Create, see and delete comments | ✅ | ✅ | 404 |
+
+The seed (`npm run db:reset`) creates a demo owner `demo@example.com` with password `demo-password-12345` and the team `Demo team` with id `00000000-0000-7000-8000-000000000002`. The examples below use this team:
+```
+curl -i -c cookies.txt -X POST http://127.0.0.1:3000/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"demo@example.com","password":"demo-password-12345"}'
+```
+
+##### 1. Create a ticket
+Method: `POST`
+
+URL: `{{HOST_NAME}}/teams/:teamId/tickets` (f.e. `http://127.0.0.1:3000/teams/00000000-0000-7000-8000-000000000002/tickets`)
+
+Body (`JSON`)
+A JSON object with fields:
+- title (required);
+- description (required);
+- priority (optional, `medium` by default).
+
+Example:
+```
+{
+  "title": "string",
+  "description": "string"
+}
+```
+
+Response: 201, `JSON`
+
+Example:
+```
+Headers:
+Location: /teams/<teamId>/tickets/<id>
+
+Response:
+{
+  "data": {
+    "id": "string",
+    "teamId": "string",
+    "title": "string",
+    "description": "string",
+    "status": "open",
+    "priority": "medium",
+    "createdAt": "2026-11-18T11:19:42.562Z",
+    "updatedAt": "2026-11-18T11:19:42.562Z"
+  }
+}
+```
+
+Response: 400, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Request body is invalid",
+    "details": [
+      { "field": "title", "message": "Title is required" }
+    ]
+  }
+}
+```
+
+Testing:
+```
+curl -i -b cookies.txt -X POST http://127.0.0.1:3000/teams/00000000-0000-7000-8000-000000000002/tickets \
+  -H 'Content-Type: application/json' \
+  -d '{"title":"string","description":"string"}'
+```
+
+Notes:
+- the new ticket is created in the team from the URL and is available by the `Location` URL;
+- body values will be validated and trimmed before the ticket creation;
+- if one or more body fields are invalid - request will return `400` status.
+
+##### 2. Tickets list
+Method: `GET`
+
+Query parameters:
+- limit: from 1 to 100 (default: 20). API returns `limit` rows max;
+- status: `open | in_progress | closed` (optional);
+- priority: `low | medium | high` (optional);
+- cursor: last base64 string returned by API in `"meta"` (optional, `null` on the last page).
+
+URL: `{{HOST_NAME}}/teams/:teamId/tickets` (f.e. `http://127.0.0.1:3000/teams/00000000-0000-7000-8000-000000000002/tickets?limit=20&status=open&priority=medium&cursor=base64Url`)
+
+Response: 200, `JSON`
+
+Example:
+```
+{
+  "data": [
+    {
+      "id": "string",
+      "teamId": "string",
+      "title": "string",
+      "description": "string",
+      "status": "open",
+      "priority": "medium",
+      "commentsCount": 3,
+      "createdAt": "2026-11-18T11:19:42.562Z",
+      "updatedAt": "2026-11-18T11:19:42.562Z"
+    }
+  ],
+  "meta": {
+    "nextCursor": "base64Url"
+  }
+}
+```
+
+Response: 400, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Query parameters are invalid",
+    "details": [
+      { "field": "limit", "message": "Too small: expected number to be >=1" }
+    ]
+  }
+}
+```
+
+Notes:
+- returns tickets of the team from the URL only;
+- ticket item has aggregated `commentsCount` field. It's returned for the `list` endpoint only.
+
+Testing:
+
+- `curl -i -b cookies.txt 'http://127.0.0.1:3000/teams/00000000-0000-7000-8000-000000000002/tickets?limit=10'`;
+- save current cursor from `meta` in response;
+- `curl -i -b cookies.txt 'http://127.0.0.1:3000/teams/00000000-0000-7000-8000-000000000002/tickets?limit=10&cursor=ey...y39'`;
+
+##### 3. Ticket
+Method: `GET`
+
+URL: `{{HOST_NAME}}/teams/:teamId/tickets/:ticketId` (f.e. `http://127.0.0.1:3000/teams/00000000-0000-7000-8000-000000000002/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b`)
+
+Response: 200, `JSON`
+
+Example:
+```
+{
+  "data": {
+    "id": "string",
+    "teamId": "string",
+    "title": "string",
+    "description": "string",
+    "status": "open",
+    "priority": "medium",
+    "createdAt": "2026-11-18T11:19:42.562Z",
+    "updatedAt": "2026-11-18T11:19:42.562Z"
+  }
+}
+```
+
+Response: 404, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "TICKET_NOT_FOUND",
+    "message": "Ticket not found"
+  }
+}
+```
+
+Testing: `curl -i -b cookies.txt http://127.0.0.1:3000/teams/00000000-0000-7000-8000-000000000002/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b`
+
+##### 4. Update a ticket
+Method: `PUT`
+
+URL: `{{HOST_NAME}}/teams/:teamId/tickets/:ticketId` (f.e. `http://127.0.0.1:3000/teams/00000000-0000-7000-8000-000000000002/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b`)
+
+Body (`JSON`)
+A JSON object with fields:
+- title (required);
+- description (required);
+- status (required);
+- priority (required).
+
+Example:
+```
+{
+  "title": "string",
+  "description": "string",
+  "status": "open",
+  "priority": "medium"
+}
+```
+
+Response: 200, `JSON`
+
+Example:
+```
+Response:
+{
+  "data": {
+    "id": "string",
+    "teamId": "string",
+    "title": "string",
+    "description": "string",
+    "status": "open",
+    "priority": "medium",
+    "createdAt": "2026-11-18T11:19:42.562Z",
+    "updatedAt": "2026-11-18T11:19:42.562Z"
+  }
+}
+```
+
+Response: 400, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Request body is invalid",
+    "details": [
+      { "field": "title", "message": "Title is required" }
+    ]
+  }
+}
+```
+
+Response: 404, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "TICKET_NOT_FOUND",
+    "message": "Ticket not found"
+  }
+}
+```
+
+Testing:
+```
+curl -i -b cookies.txt -X PUT http://127.0.0.1:3000/teams/00000000-0000-7000-8000-000000000002/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b \
+  -H 'Content-Type: application/json' \
+  -d '{"title":"string","description":"string","status":"open","priority":"medium"}'
+```
+
+Notes:
+- body values will be validated and trimmed before the ticket update;
+- if one or more body fields are invalid - request will return `400` status.
+
+##### 5. Delete a ticket
+Method: `DELETE`
+
+URL: `{{HOST_NAME}}/teams/:teamId/tickets/:ticketId` (f.e. `http://127.0.0.1:3000/teams/00000000-0000-7000-8000-000000000002/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b`)
+
+Response: 204, No Content
+
+Response: 403, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "FORBIDDEN",
+    "message": "Operation is forbidden."
+  }
+}
+```
+
+Response: 404, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "TICKET_NOT_FOUND",
+    "message": "Ticket not found"
+  }
+}
+```
+
+Testing:
+```
+curl -i -b cookies.txt -X DELETE http://127.0.0.1:3000/teams/00000000-0000-7000-8000-000000000002/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b
+```
+
+Notes:
+- only a team owner can delete a ticket, a member gets `403`;
+- ticket comments are deleted together with the ticket.
+
+---
+##### 6. Create a ticket comment
+Method: `POST`
+
+URL: `{{HOST_NAME}}/teams/:teamId/tickets/:ticketId/comments` (f.e. `http://127.0.0.1:3000/teams/00000000-0000-7000-8000-000000000002/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b/comments`)
+
+Body (`JSON`)
+A JSON object with fields:
+- body (required).
+
+Example:
+```
+{
+  "body": "string"
+}
+```
+
+Response: 201, `JSON`
+
+Example:
+```
+{
+  "data": {
+    "id": "string",
+    "ticketId": "string",
+    "body": "string",
+    "createdAt": "2026-11-18T11:19:42.562Z"
+  }
+}
+```
+
+Response: 400, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Request body is invalid",
+    "details": [
+      { "field": "body", "message": "Comment body is required" }
+    ]
+  }
+}
+```
+
+Response: 404, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "TICKET_NOT_FOUND",
+    "message": "Ticket not found"
+  }
+}
+```
+
+Testing:
+```
+curl -i -b cookies.txt -X POST http://127.0.0.1:3000/teams/00000000-0000-7000-8000-000000000002/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b/comments \
+  -H 'Content-Type: application/json' \
+  -d '{"body":"string"}'
+```
+
+Notes:
+- body values will be validated and trimmed before the comment creation;
+- if fields are invalid - request will return `400` status;
+- a new comment updates the ticket `updatedAt`.
+
+##### 7. Ticket comments
+Method: `GET`
+
+URL: `{{HOST_NAME}}/teams/:teamId/tickets/:ticketId/comments` (f.e. `http://127.0.0.1:3000/teams/00000000-0000-7000-8000-000000000002/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b/comments`)
+
+Response: 200, `JSON`
+
+Example:
+```
+{
+  "data": [
+    {
+      "id": "string",
+      "ticketId": "string",
+      "body": "string",
+      "createdAt": "2026-11-18T11:19:42.562Z"
+    }
+  ]
+}
+```
+
+Response: 404, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "TICKET_NOT_FOUND",
+    "message": "Ticket not found"
+  }
+}
+```
+
+Testing: `curl -i -b cookies.txt http://127.0.0.1:3000/teams/00000000-0000-7000-8000-000000000002/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b/comments`
+
+##### 8. Delete a ticket comment
+Method: `DELETE`
+
+URL: `{{HOST_NAME}}/teams/:teamId/tickets/:ticketId/comments/:commentId` (f.e. `http://127.0.0.1:3000/teams/00000000-0000-7000-8000-000000000002/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b/comments/04f1ee62-4ee5-7b74-8b7a-fbca80babe43`)
+
+Response: 204, No Content
+
+Response: 404, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "TICKET_NOT_FOUND",
+    "message": "Ticket not found"
+  }
+}
+```
+
+```
+{
+  "error": {
+    "code": "TICKET_COMMENT_NOT_FOUND",
+    "message": "Ticket comment not found"
+  }
+}
+```
+
+Testing:
+```
+curl -i -b cookies.txt -X DELETE http://127.0.0.1:3000/teams/00000000-0000-7000-8000-000000000002/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b/comments/04f1ee62-4ee5-7b74-8b7a-fbca80babe43
+```
+
+Notes:
+- the comment must belong to the ticket from the URL, otherwise the request returns `TICKET_COMMENT_NOT_FOUND`.
+
+---
+
 ### Logging and unknown requests processing
 Every API call is logged in the next format: `[METHOD] /route`.
 For example: `GET /health`.
@@ -1281,6 +1332,7 @@ General statuses and codes are described in the table:
 There are other codes that are not covered by the general handler and have their own ones:
 - VALIDATION_ERROR
 - TICKET_NOT_FOUND
+- TICKET_COMMENT_NOT_FOUND
 - EMAIL_TAKEN
 - USER_NOT_FOUND
 - NOT_FOUND
@@ -1303,7 +1355,7 @@ Tests run against a separate database from `.env.test` (its name must end with `
 ### Database performance tests
 
 #### Data generation
-There is a script in `db/helpers/generate-tickets.sql` that helps to generate a big amount of rows in `tickets` and `ticket_comments` tables, for the further performance checks.
+There is a script in `db/helpers/generate-tickets.sql` that helps to generate a big amount of rows in `tickets` and `ticket_comments` tables, for the further performance checks. All generated tickets go to a new team `Load test team`.
 
 **Important**: existing rows will be erased during the process.
 
@@ -1335,13 +1387,13 @@ npm run db:explain -- "<SQL>" --try "<SQL to run before the query>" [--try "<SQL
 
 Examples:
 ```bash
-# The first page of the tickets list
-npm run db:explain -- "SELECT id, title FROM tickets ORDER BY created_at DESC, id DESC LIMIT 21"
+# The first page of the team tickets list (paste the team id from `SELECT id FROM teams WHERE name = 'Load test team'`)
+npm run db:explain -- "SELECT id, title FROM tickets WHERE team_id = '<team id>' ORDER BY created_at DESC, id DESC LIMIT 21"
 
 # Is the status index worth it? Compare it with no index and with another column order
-npm run db:explain -- "SELECT id, title FROM tickets WHERE status = 'open' ORDER BY created_at DESC, id DESC LIMIT 21" \
-  --try "DROP INDEX tickets_status_created_at_id_idx" \
-  --try "DROP INDEX tickets_status_created_at_id_idx; CREATE INDEX ON tickets (created_at, id, status)"
+npm run db:explain -- "SELECT id, title FROM tickets WHERE team_id = '<team id>' AND status = 'open' ORDER BY created_at DESC, id DESC LIMIT 21" \
+  --try "DROP INDEX tickets_team_id_status_created_at_id_idx" \
+  --try "DROP INDEX tickets_team_id_status_created_at_id_idx; CREATE INDEX ON tickets (team_id, created_at, id, status)"
 ```
 
 The report:

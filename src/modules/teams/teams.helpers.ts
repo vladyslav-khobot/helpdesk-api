@@ -1,4 +1,5 @@
 import type { Response } from 'express';
+
 import type { IError } from '#shared/types.ts';
 
 export const sendTeamNotFound = (res: Response) => {

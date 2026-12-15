@@ -3,22 +3,30 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { pool } from '#db/pool.ts';
 import { loginAs } from '#tests/auth.ts';
 import type { TAgent } from '#tests/auth.ts';
-import { createComment, createTicket } from '#tests/factories.ts';
+import { addMember, createComment, createTeam, createTicket } from '#tests/factories.ts';
 
-// all ticket routes are behind requireAuth: every test runs as a logged-in user
+// comments live inside a team ticket: every test runs as the logged-in owner of one team
 let agent: TAgent;
+let teamId: string;
+let base: string;
 
 beforeEach(async () => {
-  ({ agent } = await loginAs());
+  const login = await loginAs();
+  agent = login.agent;
+
+  teamId = (await createTeam()).id;
+  await addMember(teamId, login.user.id, 'owner');
+
+  base = `/teams/${teamId}/tickets`;
 });
 
-describe('GET /tickets/:id/comments', () => {
+describe('GET /teams/:teamId/tickets/:ticketId/comments', () => {
   it('returns 200 with rows for existing ticket comments', async () => {
-    const ticket = await createTicket();
+    const ticket = await createTicket(teamId);
     const comment = await createComment(ticket.id, 'Test comment');
 
     const res = await agent
-      .get(`/tickets/${ticket.id}/comments`)
+      .get(`${base}/${ticket.id}/comments`)
       .expect(200);
 
     expect(res.body.data[0].id).toBe(comment.id);
@@ -28,9 +36,9 @@ describe('GET /tickets/:id/comments', () => {
   });
 
   it('returns 200 without rows for existing ticket without comments', async () => {
-    const ticket = await createTicket();
+    const ticket = await createTicket(teamId);
     const res = await agent
-      .get(`/tickets/${ticket.id}/comments`)
+      .get(`${base}/${ticket.id}/comments`)
       .expect(200);
 
     expect(res.body.data.length).toBe(0);
@@ -38,7 +46,7 @@ describe('GET /tickets/:id/comments', () => {
 
   it('returns 404 for non-existing ticket', async () => {
     const res = await agent
-      .get(`/tickets/${crypto.randomUUID()}/comments`)
+      .get(`${base}/${crypto.randomUUID()}/comments`)
       .expect(404);
 
     expect(res.body.error).toMatchObject({
@@ -47,11 +55,11 @@ describe('GET /tickets/:id/comments', () => {
   });
 });
 
-describe('POST /tickets/:id/comments', () => {
+describe('POST /teams/:teamId/tickets/:ticketId/comments', () => {
   it('returns 201 for valid ticket and payload', async () => {
-    const ticket = await createTicket({ updatedAt: new Date('2020-01-01T00:00:00Z') });
+    const ticket = await createTicket(teamId, { updatedAt: new Date('2020-01-01T00:00:00Z') });
     const res = await agent
-      .post(`/tickets/${ticket.id}/comments`)
+      .post(`${base}/${ticket.id}/comments`)
       .send({ body: 'Test comment' })
       .expect(201);
 
@@ -67,9 +75,9 @@ describe('POST /tickets/:id/comments', () => {
   });
 
   it('returns 400 for empty body', async () => {
-    const ticket = await createTicket();
+    const ticket = await createTicket(teamId);
     const res = await agent
-      .post(`/tickets/${ticket.id}/comments`)
+      .post(`${base}/${ticket.id}/comments`)
       .send({ body: '' })
       .expect(400);
 
@@ -81,7 +89,7 @@ describe('POST /tickets/:id/comments', () => {
 
   it('returns 404 for non existing ticket', async () => {
     const res = await agent
-      .post(`/tickets/${crypto.randomUUID()}/comments`)
+      .post(`${base}/${crypto.randomUUID()}/comments`)
       .send({ body: 'Test' })
       .expect(404);
 
@@ -91,16 +99,16 @@ describe('POST /tickets/:id/comments', () => {
   });
 });
 
-describe('DELETE /tickets/:ticketId/comments/:id', () => {
+describe('DELETE /teams/:teamId/tickets/:ticketId/comments/:commentId', () => {
   it('returns 204 for valid ID', async () => {
-    const ticket = await createTicket();
+    const ticket = await createTicket(teamId);
     const comment = await createComment(ticket.id, 'Test');
 
     const { rowCount } = await pool.query('SELECT * FROM ticket_comments WHERE id = $1', [comment.id]);
     expect(rowCount).toBe(1);
 
     await agent
-      .delete(`/tickets/${ticket.id}/comments/${comment.id}`)
+      .delete(`${base}/${ticket.id}/comments/${comment.id}`)
       .expect(204);
 
     const { rowCount: rowCountAfterDeletion } = await pool.query('SELECT * FROM ticket_comments WHERE id = $1', [comment.id]);
@@ -108,14 +116,14 @@ describe('DELETE /tickets/:ticketId/comments/:id', () => {
   });
 
   it('returns 404 for another ticket ID', async () => {
-    const [t1, t2] = await Promise.all([createTicket(), createTicket()]);
+    const [t1, t2] = await Promise.all([createTicket(teamId), createTicket(teamId)]);
     const comment = await createComment(t1.id, 'Test comment 1');
 
     const { rowCount } = await pool.query('SELECT * FROM ticket_comments WHERE id = $1', [comment.id]);
     expect(rowCount).toBe(1);
 
     const res = await agent
-      .delete(`/tickets/${t2.id}/comments/${comment.id}`)
+      .delete(`${base}/${t2.id}/comments/${comment.id}`)
       .expect(404);
 
     expect(res.body.error).toMatchObject({
