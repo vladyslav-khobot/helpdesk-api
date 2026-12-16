@@ -5,6 +5,7 @@ export const adaptCommentFromRow = (row: ICommentRow): IComment => {
     id: row.id,
     ticketId: row.ticket_id,
     body: row.body,
+    author: row.author_id && row.author_email ? { id: row.author_id, email: row.author_email } : null,
     createdAt: row.created_at,
   };
 };

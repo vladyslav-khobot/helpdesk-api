@@ -1,19 +1,27 @@
 import { Router } from 'express';
 
+import { sendUnauthorized } from '#modules/auth/auth.helpers.ts';
 import { sendTeamNotFound } from '#modules/teams/teams.helpers.ts';
+import type { ITicketsListFilter } from '#modules/tickets/tickets.types.ts';
 import { encodeCursor } from '#shared/cursor.ts';
 import { sendForbidden } from '#shared/helpers.ts';
 import type { IValidationError } from '#shared/types.ts';
 import { getValidationErrorDetails, validateID } from '#utils/validation.ts';
 
 import { ticketCommentsRouter } from './comments/comments.router.ts';
+import { sendAssigneeNotAMember, sendTicketNotFound } from './tickets.helpers.ts';
 import { getTickets, getTicketByID, createTicket, updateTicket, deleteTicket } from './tickets.repository.ts';
 import { validateTicketsListQuery, validateCreateTicketData, validateUpdateTicketData } from './tickets.validation.ts';
-import { sendTicketNotFound } from './tickets.helpers.ts';
 
 export const ticketsRouter = Router({ mergeParams: true });
 
 ticketsRouter.get('/', async (req, res) => {
+  const user = req.currentUser;
+  if (!user) {
+    sendUnauthorized(res);
+    return;
+  }
+
   const team = req.membershipTeam;
   if (!team) {
     sendTeamNotFound(res);
@@ -32,7 +40,20 @@ ticketsRouter.get('/', async (req, res) => {
     return;
   }
 
-  const { items, hasMore } = await getTickets({ teamId: team.id, ...data });
+  const { assignee, ...restData } = data;
+  const queries: ITicketsListFilter = { teamId: team.id, ...restData };
+
+  if (assignee) {
+    if (assignee === 'none') {
+      queries.assigneeId = null;
+    } else if (assignee === 'me') {
+      queries.assigneeId = user.id;
+    } else {
+      queries.assigneeId = assignee;
+    }
+  }
+
+  const { items, hasMore } = await getTickets(queries);
   const last = items.at(-1);
   const nextCursor = hasMore && last
     ? encodeCursor(last.createdAt, last.id)
@@ -64,6 +85,12 @@ ticketsRouter.get('/:ticketId', async (req, res) => {
 });
 
 ticketsRouter.post('/', async (req, res) => {
+  const user = req.currentUser;
+  if (!user) {
+    sendUnauthorized(res);
+    return;
+  }
+
   const team = req.membershipTeam;
   if (!team) {
     sendTeamNotFound(res);
@@ -82,7 +109,11 @@ ticketsRouter.post('/', async (req, res) => {
     return;
   }
 
-  const newTicket = await createTicket(team.id, data);
+  const newTicket = await createTicket(team.id, user.id, data);
+  if (!newTicket) {
+    sendAssigneeNotAMember(res);
+    return;
+  }
 
   res
     .status(201)
@@ -117,9 +148,14 @@ ticketsRouter.put('/:ticketId', async (req, res) => {
     return;
   }
 
-  const ticket = await updateTicket(team.id, id, data);
-  if (!ticket) {
+  const { status, ticket } = await updateTicket(team.id, id, data);
+  if (status === 'empty') {
     sendTicketNotFound(res);
+    return;
+  }
+
+  if (status === 'not_a_member') {
+    sendAssigneeNotAMember(res);
     return;
   }
 

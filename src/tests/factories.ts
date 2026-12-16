@@ -22,9 +22,9 @@ export const DEFAULT_USER_PASSWORD = 'Rehy23_u&85757567458479!' as const;
 export const createTicket = async (teamId: string, overrides: TTicketOverrides = {}) => {
   const { rows } = await pool.query<ITicketRow>(
     `
-      INSERT INTO tickets (id, title, description, status, priority, created_at, updated_at, team_id)
-      VALUES (coalesce($1, uuidv7()), $2, $3, $4, $5, coalesce($6, now()), coalesce($7, now()), $8)
-      RETURNING id, team_id, title, description, status, priority, created_at, updated_at
+      INSERT INTO tickets (id, title, description, status, priority, created_at, updated_at, team_id, author_id, assignee_id)
+      VALUES (coalesce($1, uuidv7()), $2, $3, $4, $5, coalesce($6, now()), coalesce($7, now()), $8, $9, $10)
+      RETURNING id, team_id, title, description, status, priority, author_id, assignee_id, created_at, updated_at
     `,
     [
       overrides.id ?? null,
@@ -35,20 +35,23 @@ export const createTicket = async (teamId: string, overrides: TTicketOverrides =
       overrides.createdAt ?? null,
       overrides.updatedAt ?? null,
       teamId,
+      overrides.authorId ?? null,
+      overrides.assigneeId ?? null,
     ]
   );
 
   return adaptTicketFromRow(rows[0]);
 };
 
-export const createComment = async (ticketID: string, body: string) => {
+// authorId is optional: a comment without an author is the same as a comment of a deleted user
+export const createComment = async (ticketID: string, body: string, authorId: string | null = null) => {
   const { rows } = await pool.query<ICommentRow>(
     `
-      INSERT INTO ticket_comments (ticket_id, body)
-      VALUES ($1, $2)
-      RETURNING id, ticket_id, body, created_at
+      INSERT INTO ticket_comments (ticket_id, body, author_id)
+      VALUES ($1, $2, $3)
+      RETURNING id, ticket_id, body, author_id, NULL::text AS author_email, created_at
     `,
-    [ticketID, body]
+    [ticketID, body, authorId]
   );
 
   return adaptCommentFromRow(rows[0]);

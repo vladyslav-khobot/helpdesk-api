@@ -8,6 +8,8 @@ export const adaptTicketFromRow = (row: ITicketRow): ITicket => {
     description: row.description,
     status: row.status,
     priority: row.priority,
+    authorId: row.author_id,
+    assigneeId: row.assignee_id,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -22,6 +24,8 @@ export const adaptTicketsFromRows = (rows: ITicketListItemRow[]): ITicketListIte
     status: row.status,
     priority: row.priority,
     commentsCount: Number(row.comments_count),
+    authorId: row.author_id,
+    assigneeId: row.assignee_id,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }));
