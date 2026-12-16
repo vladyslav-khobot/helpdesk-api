@@ -1,14 +1,16 @@
 import type { Request } from 'express';
 import { Router } from 'express';
 
+import { sendUnauthorized } from '#modules/auth/auth.helpers.ts';
 import { sendTeamNotFound } from '#modules/teams/teams.helpers.ts';
+import { sendForbidden } from '#shared/helpers.ts';
 import type { IValidationError } from '#shared/types.ts';
 import { getValidationErrorDetails, validateID } from '#utils/validation.ts';
 
 import { sendTicketNotFound } from '../tickets.helpers.ts';
 import { getTicketByID } from '../tickets.repository.ts';
 import { sendCommentNotFound } from './comments.helpers.ts';
-import { createTicketComment, deleteTicketComment, getTicketComments } from './comments.repository.ts';
+import { createTicketComment, deleteTicketComment, getTicketComment, getTicketComments } from './comments.repository.ts';
 import type { ICommentRequestWithIDParams, ICommentRequestParams } from './comments.types.ts';
 import { validateCreateCommentData } from './comments.validation.ts';
 
@@ -43,6 +45,12 @@ ticketCommentsRouter.get('/', async (req: Request<ICommentRequestParams>, res) =
 });
 
 ticketCommentsRouter.post('/', async (req: Request<ICommentRequestParams>, res) => {
+  const user = req.currentUser;
+  if (!user) {
+    sendUnauthorized(res);
+    return;
+  }
+
   const membershipTeam = req.membershipTeam;
   if (!membershipTeam) {
     sendTeamNotFound(res);
@@ -67,7 +75,7 @@ ticketCommentsRouter.post('/', async (req: Request<ICommentRequestParams>, res) 
     return;
   }
 
-  const newComment = await createTicketComment(ticketID, data);
+  const newComment = await createTicketComment(ticketID, user.id, data);
   if (!newComment) {
     sendTicketNotFound(res);
     return;
@@ -79,6 +87,12 @@ ticketCommentsRouter.post('/', async (req: Request<ICommentRequestParams>, res) 
 });
 
 ticketCommentsRouter.delete('/:id', async (req: Request<ICommentRequestWithIDParams>, res) => {
+  const user = req.currentUser;
+  if (!user) {
+    sendUnauthorized(res);
+    return;
+  }
+
   const membershipTeam = req.membershipTeam;
   if (!membershipTeam) {
     sendTeamNotFound(res);
@@ -94,6 +108,17 @@ ticketCommentsRouter.delete('/:id', async (req: Request<ICommentRequestWithIDPar
   const { data, error } = validateID(req.params.id);
   if (!data || error) {
     sendCommentNotFound(res);
+    return;
+  }
+
+  const comment = await getTicketComment(ticketID, data.id);
+  if (!comment) {
+    sendCommentNotFound(res);
+    return;
+  }
+
+  if (comment.author?.id !== user.id && membershipTeam.role !== 'owner') {
+    sendForbidden(res);
     return;
   }
 

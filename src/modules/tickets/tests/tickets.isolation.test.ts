@@ -83,7 +83,7 @@ describe('Team tickets: own team in the URL, foreign ticket id', () => {
 
     const res = await anna
       .put(`/teams/${teamA}/tickets/${ticket.id}`)
-      .send({ title: 'Hacked', description: 'Hacked', status: 'closed', priority: 'low' })
+      .send({ title: 'Hacked', description: 'Hacked', status: 'closed', priority: 'low', assigneeId: null })
       .expect(404);
 
     expect(res.body.error).toMatchObject({ code: 'TICKET_NOT_FOUND' });
@@ -217,7 +217,7 @@ describe('Team tickets: list and create stay inside the team', () => {
 
     const res = await anna
       .put(`/teams/${teamA}/tickets/${ticket.id}`)
-      .send({ title: 'Moved?', description: 'Moved?', status: 'open', priority: 'low', teamId: teamB })
+      .send({ title: 'Moved?', description: 'Moved?', status: 'open', priority: 'low', assigneeId: null, teamId: teamB })
       .expect(200);
 
     expect(res.body.data.teamId).toBe(teamA);
@@ -262,7 +262,7 @@ describe('Team tickets: member permissions', () => {
 
     const updated = await member
       .put(`/teams/${teamA}/tickets/${id}`)
-      .send({ title: 'Updated', description: 'Updated', status: 'in_progress', priority: 'high' })
+      .send({ title: 'Updated', description: 'Updated', status: 'in_progress', priority: 'high', assigneeId: null })
       .expect(200);
 
     expect(updated.body.data).toMatchObject({ title: 'Updated', teamId: teamA });

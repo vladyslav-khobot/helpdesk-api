@@ -76,6 +76,8 @@ For the first application run, you have to call the next scripts to up connectio
 - description: string;
 - status: string, available values: `open | in_progress | closed`;
 - priority: string, available values: `low | medium | high`;
+- authorId: uuid string or `null`, the user who created the ticket. `null` if the user was deleted;
+- assigneeId: uuid string or `null`, the team member responsible for the ticket. `null` if nobody is assigned;
 - createdAt: date string;
 - updatedAt: date string.
 
@@ -84,6 +86,7 @@ For the first application run, you have to call the next scripts to up connectio
 - id: uuid string, example: `f47ac10b-58cc-4372-a567-0e02b2c3d479`;
 - ticketId: uuid string, example: `f34dc10b-58cc-4372-a567-0e02b2c3d479`;
 - body: string;
+- author: object `{ id, email }` of the user who wrote the comment, or `null` if the user was deleted;
 - createdAt: date string.
 
 ### User format
@@ -851,15 +854,22 @@ Access rules:
 - the team is taken only from the URL. A `teamId` field in the request body is ignored, and a ticket never moves to another team;
 - a user who is not a member of the team gets `404 TEAM_NOT_FOUND` (see [Teams](#teams));
 - a ticket or a comment of another team returns `404 TICKET_NOT_FOUND`, even if the user is a member of the team in the URL;
-- when a team is deleted, its tickets and their comments are deleted too.
+- when a team is deleted, its tickets and their comments are deleted too;
+- the author of a ticket or a comment is always the current user. Author fields in the request body are ignored;
+- only a member of the same team can be an assignee. The database guarantees it with a foreign key to the team membership;
+- when an assignee leaves the team or is removed from it, their tickets stay in the team without an assignee;
+- when a user is deleted, their tickets and comments stay, and `authorId` / `author` become `null`.
 
 | Action | owner | member | not a member |
 |---|---|---|---|
 | Create, see and update tickets | ✅ | ✅ | 404 |
+| Assign a ticket | ✅ | ✅ | 404 |
 | Delete a ticket | ✅ | 403 | 404 |
-| Create, see and delete comments | ✅ | ✅ | 404 |
+| Create and see comments | ✅ | ✅ | 404 |
+| Delete own comments | ✅ | ✅ | 404 |
+| Delete comments of others | ✅ | 403 | 404 |
 
-The seed (`npm run db:reset`) creates a demo owner `demo@example.com` with password `demo-password-12345` and the team `Demo team` with id `00000000-0000-7000-8000-000000000002`. The examples below use this team:
+The seed (`npm run db:reset`) creates a demo owner `demo@example.com` with password `demo-password-12345` and the team `Demo team` with id `00000000-0000-7000-8000-000000000002`. Three demo tickets are assigned to the demo user. The examples below use this team:
 ```
 curl -i -c cookies.txt -X POST http://127.0.0.1:3000/auth/login \
   -H 'Content-Type: application/json' \
@@ -875,13 +885,15 @@ Body (`JSON`)
 A JSON object with fields:
 - title (required);
 - description (required);
-- priority (optional, `medium` by default).
+- priority (optional, `medium` by default);
+- assigneeId (optional, uuid of a team member or `null`, `null` by default).
 
 Example:
 ```
 {
   "title": "string",
-  "description": "string"
+  "description": "string",
+  "assigneeId": "01a1ee62-4ee5-7b74-8b7a-fbca80babe4b"
 }
 ```
 
@@ -901,6 +913,8 @@ Response:
     "description": "string",
     "status": "open",
     "priority": "medium",
+    "authorId": "string",
+    "assigneeId": "string",
     "createdAt": "2026-11-18T11:19:42.562Z",
     "updatedAt": "2026-11-18T11:19:42.562Z"
   }
@@ -922,6 +936,18 @@ Example:
 }
 ```
 
+Response: 422, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "ASSIGNEE_NOT_MEMBER",
+    "message": "Assignee must be a member of the team"
+  }
+}
+```
+
 Testing:
 ```
 curl -i -b cookies.txt -X POST http://127.0.0.1:3000/teams/00000000-0000-7000-8000-000000000002/tickets \
@@ -931,6 +957,8 @@ curl -i -b cookies.txt -X POST http://127.0.0.1:3000/teams/00000000-0000-7000-80
 
 Notes:
 - the new ticket is created in the team from the URL and is available by the `Location` URL;
+- the current user becomes the ticket author;
+- if `assigneeId` is not a member of the team - request will return `422` status;
 - body values will be validated and trimmed before the ticket creation;
 - if one or more body fields are invalid - request will return `400` status.
 
@@ -941,9 +969,10 @@ Query parameters:
 - limit: from 1 to 100 (default: 20). API returns `limit` rows max;
 - status: `open | in_progress | closed` (optional);
 - priority: `low | medium | high` (optional);
+- assignee: `me | none | <user uuid>` (optional). `me` - tickets of the current user, `none` - tickets without an assignee;
 - cursor: last base64 string returned by API in `"meta"` (optional, `null` on the last page).
 
-URL: `{{HOST_NAME}}/teams/:teamId/tickets` (f.e. `http://127.0.0.1:3000/teams/00000000-0000-7000-8000-000000000002/tickets?limit=20&status=open&priority=medium&cursor=base64Url`)
+URL: `{{HOST_NAME}}/teams/:teamId/tickets` (f.e. `http://127.0.0.1:3000/teams/00000000-0000-7000-8000-000000000002/tickets?limit=20&status=open&priority=medium&assignee=me&cursor=base64Url`)
 
 Response: 200, `JSON`
 
@@ -959,6 +988,8 @@ Example:
       "status": "open",
       "priority": "medium",
       "commentsCount": 3,
+      "authorId": "string",
+      "assigneeId": null,
       "createdAt": "2026-11-18T11:19:42.562Z",
       "updatedAt": "2026-11-18T11:19:42.562Z"
     }
@@ -991,6 +1022,7 @@ Notes:
 Testing:
 
 - `curl -i -b cookies.txt 'http://127.0.0.1:3000/teams/00000000-0000-7000-8000-000000000002/tickets?limit=10'`;
+- my tickets: `curl -i -b cookies.txt 'http://127.0.0.1:3000/teams/00000000-0000-7000-8000-000000000002/tickets?assignee=me'`;
 - save current cursor from `meta` in response;
 - `curl -i -b cookies.txt 'http://127.0.0.1:3000/teams/00000000-0000-7000-8000-000000000002/tickets?limit=10&cursor=ey...y39'`;
 
@@ -1011,6 +1043,8 @@ Example:
     "description": "string",
     "status": "open",
     "priority": "medium",
+    "authorId": "string",
+    "assigneeId": "string",
     "createdAt": "2026-11-18T11:19:42.562Z",
     "updatedAt": "2026-11-18T11:19:42.562Z"
   }
@@ -1024,7 +1058,7 @@ Example:
 {
   "error": {
     "code": "TICKET_NOT_FOUND",
-    "message": "Ticket not found"
+    "message": "Ticket is not found"
   }
 }
 ```
@@ -1041,7 +1075,8 @@ A JSON object with fields:
 - title (required);
 - description (required);
 - status (required);
-- priority (required).
+- priority (required);
+- assigneeId (required, uuid of a team member or `null` to remove the assignee).
 
 Example:
 ```
@@ -1049,7 +1084,8 @@ Example:
   "title": "string",
   "description": "string",
   "status": "open",
-  "priority": "medium"
+  "priority": "medium",
+  "assigneeId": null
 }
 ```
 
@@ -1066,6 +1102,8 @@ Response:
     "description": "string",
     "status": "open",
     "priority": "medium",
+    "authorId": "string",
+    "assigneeId": null,
     "createdAt": "2026-11-18T11:19:42.562Z",
     "updatedAt": "2026-11-18T11:19:42.562Z"
   }
@@ -1094,7 +1132,19 @@ Example:
 {
   "error": {
     "code": "TICKET_NOT_FOUND",
-    "message": "Ticket not found"
+    "message": "Ticket is not found"
+  }
+}
+```
+
+Response: 422, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "ASSIGNEE_NOT_MEMBER",
+    "message": "Assignee must be a member of the team"
   }
 }
 ```
@@ -1103,10 +1153,12 @@ Testing:
 ```
 curl -i -b cookies.txt -X PUT http://127.0.0.1:3000/teams/00000000-0000-7000-8000-000000000002/tickets/01a1ee62-4ee5-7b74-8b7a-fbca80babe4b \
   -H 'Content-Type: application/json' \
-  -d '{"title":"string","description":"string","status":"open","priority":"medium"}'
+  -d '{"title":"string","description":"string","status":"open","priority":"medium","assigneeId":null}'
 ```
 
 Notes:
+- `PUT` replaces the whole ticket, so `assigneeId` is required: a missing field returns `400` instead of removing the assignee silently;
+- the author never changes;
 - body values will be validated and trimmed before the ticket update;
 - if one or more body fields are invalid - request will return `400` status.
 
@@ -1136,7 +1188,7 @@ Example:
 {
   "error": {
     "code": "TICKET_NOT_FOUND",
-    "message": "Ticket not found"
+    "message": "Ticket is not found"
   }
 }
 ```
@@ -1176,6 +1228,10 @@ Example:
     "id": "string",
     "ticketId": "string",
     "body": "string",
+    "author": {
+      "id": "string",
+      "email": "string"
+    },
     "createdAt": "2026-11-18T11:19:42.562Z"
   }
 }
@@ -1203,7 +1259,7 @@ Example:
 {
   "error": {
     "code": "TICKET_NOT_FOUND",
-    "message": "Ticket not found"
+    "message": "Ticket is not found"
   }
 }
 ```
@@ -1218,7 +1274,8 @@ curl -i -b cookies.txt -X POST http://127.0.0.1:3000/teams/00000000-0000-7000-80
 Notes:
 - body values will be validated and trimmed before the comment creation;
 - if fields are invalid - request will return `400` status;
-- a new comment updates the ticket `updatedAt`.
+- a new comment updates the ticket `updatedAt`;
+- the current user becomes the comment author.
 
 ##### 7. Ticket comments
 Method: `GET`
@@ -1235,6 +1292,10 @@ Example:
       "id": "string",
       "ticketId": "string",
       "body": "string",
+      "author": {
+        "id": "string",
+        "email": "string"
+      },
       "createdAt": "2026-11-18T11:19:42.562Z"
     }
   ]
@@ -1248,7 +1309,7 @@ Example:
 {
   "error": {
     "code": "TICKET_NOT_FOUND",
-    "message": "Ticket not found"
+    "message": "Ticket is not found"
   }
 }
 ```
@@ -1262,6 +1323,18 @@ URL: `{{HOST_NAME}}/teams/:teamId/tickets/:ticketId/comments/:commentId` (f.e. `
 
 Response: 204, No Content
 
+Response: 403, `JSON`
+
+Example:
+```
+{
+  "error": {
+    "code": "FORBIDDEN",
+    "message": "Operation is forbidden."
+  }
+}
+```
+
 Response: 404, `JSON`
 
 Example:
@@ -1269,7 +1342,7 @@ Example:
 {
   "error": {
     "code": "TICKET_NOT_FOUND",
-    "message": "Ticket not found"
+    "message": "Ticket is not found"
   }
 }
 ```
@@ -1289,7 +1362,8 @@ curl -i -b cookies.txt -X DELETE http://127.0.0.1:3000/teams/00000000-0000-7000-
 ```
 
 Notes:
-- the comment must belong to the ticket from the URL, otherwise the request returns `TICKET_COMMENT_NOT_FOUND`.
+- the comment must belong to the ticket from the URL, otherwise the request returns `TICKET_COMMENT_NOT_FOUND`;
+- a member can delete only their own comments. The owner can delete any comment of the team, including comments of deleted users.
 
 ---
 
@@ -1343,6 +1417,7 @@ There are other codes that are not covered by the general handler and have their
 - MEMBER_NOT_FOUND
 - ALREADY_MEMBER
 - LAST_OWNER
+- ASSIGNEE_NOT_MEMBER
 
 ### Auto tests
 The project has API tests and unit tests for helpers. To run tests locally, use:

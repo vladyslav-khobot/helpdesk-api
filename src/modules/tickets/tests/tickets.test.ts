@@ -463,6 +463,7 @@ describe('PUT /teams/:teamId/tickets/:ticketId', () => {
         description: 'Test description',
         status: 'in_progress',
         priority: 'medium',
+        assigneeId: null,
       } satisfies TUpdateTicketData)
       .expect(404);
 

@@ -40,6 +40,12 @@ const ticketsListQuerySchema = z.object({
       return cursor;
     })
     .optional(),
+  assignee: z
+    .union(
+      [z.literal('me'), z.literal('none'), z.uuid()],
+      'Assignee can be one of values: "me", "none", user\'s uuid'
+    )
+    .optional(),
 });
 
 const validateTicketsListQuery = (query: unknown) =>
@@ -50,6 +56,7 @@ const createTicketSchema = z.object({
   title: z.string('Title is required').trim().min(1),
   description: z.string('Description is required').trim().min(1),
   priority: ticketPrioritySchema.default('medium'),
+  assigneeId: z.uuid().nullable().default(null),
 }, 'Request must be a valid JSON object.');
 
 type TCreateTicketData = z.infer<typeof createTicketSchema>;
@@ -62,6 +69,7 @@ const validateCreateTicketData = (data: unknown): ZodSafeParseResult<TCreateTick
 const updateTicketSchema = createTicketSchema.extend({
   status: ticketStatusSchema,
   priority: ticketPrioritySchema,
+  assigneeId: z.uuid().nullable(),
 });
 
 type TUpdateTicketData = z.infer<typeof updateTicketSchema>;

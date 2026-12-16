@@ -1,6 +1,11 @@
 import type { ICursor } from '#shared/types.ts';
 
-import type { TTicketStatus, TTicketPriority, TCreateTicketData, TUpdateTicketData } from './tickets.validation.ts';
+import type {
+  TTicketStatus,
+  TTicketPriority,
+  TCreateTicketData,
+  TUpdateTicketData,
+} from './tickets.validation.ts';
 
 interface ITicketRow {
   id: string;
@@ -9,6 +14,8 @@ interface ITicketRow {
   description: string;
   status: TTicketStatus;
   priority: TTicketPriority;
+  author_id: string | null;
+  assignee_id: string | null;
   created_at: Date;
   updated_at: Date;
 }
@@ -24,6 +31,8 @@ interface ITicket {
   description: string;
   status: TTicketStatus;
   priority: TTicketPriority;
+  authorId: string | null;
+  assigneeId: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -43,6 +52,14 @@ interface ITicketsListFilter {
   cursor?: ICursor;
   status?: TTicketStatus;
   priority?: TTicketPriority;
+  assigneeId?: string | null;
+}
+
+type TTicketUpdateStatus = 'empty' | 'not_a_member' | 'success';
+
+interface ITicketUpdateResult {
+  status: TTicketUpdateStatus;
+  ticket?: ITicket;
 }
 
 export type {
@@ -54,4 +71,5 @@ export type {
   TUpdateTicketData,
   ITicketListResponse,
   ITicketsListFilter,
+  ITicketUpdateResult,
 };
