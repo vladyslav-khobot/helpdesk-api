@@ -13,6 +13,9 @@ const configSchema = z
     APP_ENV: z
       .enum(['development', 'rc', 'prod'], 'Environment can be one of the values: development, prod, rc.')
       .default('development'),
+    HOST: z
+      .union([z.ipv4(), z.ipv6()], 'Host must be a valid IPv4 or IPv6 address.')
+      .default('0.0.0.0'),
     PORT: z
       .coerce
       .number('Port must be a number.')
@@ -26,6 +29,7 @@ const configSchema = z
   .transform(env => ({
     appName: env.APP_NAME,
     appEnv: env.APP_ENV,
+    host: env.HOST,
     port: env.PORT,
     databaseURL: env.DATABASE_URL,
   }));
@@ -39,7 +43,7 @@ if (error) {
 
 const config = {
   ...data,
-  cookieSecure: process.env.NODE_ENV === 'production',
+  cookieSecure: data.appEnv !== 'development',
   cookieSessionTtlMs: 7 * 24 * 60 * 60 * 1000, // 7 days
 };
 

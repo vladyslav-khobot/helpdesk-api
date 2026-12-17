@@ -4,7 +4,8 @@
   "description": "Backend API for a team support platform. Built with TypeScript, Node.js and PostgreSQL.",
   "main": "index.js",
   "scripts": {
-    "start": "node --env-file=.env src/main.ts",
+    "start": "node src/main.ts",
+    "dev": "node --env-file=.env src/main.ts",
     "check-types": "tsc --noEmit",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",

@@ -20,6 +20,6 @@ console.log(message);
 // database connection check
 await pool.query('SELECT 1');
 
-app.listen(config.port, '127.0.0.1', err => {
+app.listen(config.port, config.host, err => {
   if (err) throw err;
 });
