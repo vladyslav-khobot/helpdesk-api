@@ -2,24 +2,20 @@ import { pool } from '#db/pool.ts';
 
 import { app } from './app.ts';
 import { config } from './config.ts';
-import type { IAppInfo } from './shared/types.ts';
+import { logger } from './logger.ts';
 import { getAppInfo } from './utils/app.ts';
 
-const keyTitles: Record<keyof IAppInfo, string> = {
-  name: 'Application',
-  environment: 'Environment',
-  nodeVersion: 'Node.js',
-  pid: 'Process ID',
-};
-
-const message = Object.entries(getAppInfo()).reduce((res, [key, value]) => {
-  return `${res}\n${keyTitles[key as keyof IAppInfo]}: ${value}`.trim();
-}, '');
-console.log(message);
+const { nodeVersion, pid } = getAppInfo();
+logger.info({ nodeVersion, pid }, 'application starting');
 
 // database connection check
 await pool.query('SELECT 1');
 
 app.listen(config.port, config.host, err => {
-  if (err) throw err;
+  if (err) {
+    logger.fatal({ err }, 'server failed to start');
+    process.exit(1);
+  }
+
+  logger.info({ host: config.host, port: config.port }, 'server listening');
 });

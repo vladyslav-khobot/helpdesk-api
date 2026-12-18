@@ -1,6 +1,7 @@
 import type { ErrorRequestHandler } from 'express';
 
 import type { IError } from '#shared/types.ts';
+import { logger } from '#logger.ts';
 
 export const errorHandler: ErrorRequestHandler = (err: unknown, _req, res, next) => {
   if (res.headersSent) {
@@ -8,7 +9,7 @@ export const errorHandler: ErrorRequestHandler = (err: unknown, _req, res, next)
     return;
   }
 
-  console.error(err);
+  logger.error({ err }, 'unhandled error');
 
   const internalError: IError = {
     error: {

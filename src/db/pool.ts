@@ -1,6 +1,7 @@
 import { Pool } from 'pg';
 
 import { config } from '#config.ts';
+import { logger } from '#logger.ts';
 
 export const pool = new Pool({
   connectionString: config.databaseURL,
@@ -10,5 +11,5 @@ export const pool = new Pool({
 });
 
 pool.on('error', err => {
-  console.error('Unexpected error on idle database client', err);
+  logger.error({ err }, 'unexpected error on idle database client');
 });

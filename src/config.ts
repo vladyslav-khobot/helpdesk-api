@@ -1,7 +1,20 @@
 import process from 'node:process';
 import * as z from 'zod';
+import type { LevelWithSilent } from 'pino';
 
 import { getValidationErrorDetails } from '#utils/validation.ts';
+
+const pinoLogLevelObj: Record<LevelWithSilent, true> = {
+  trace: true,
+  debug: true,
+  info: true,
+  warn: true,
+  error: true,
+  fatal: true,
+  silent: true,
+};
+
+const logLevels = Object.keys(pinoLogLevelObj) as LevelWithSilent[];
 
 const configSchema = z
   .object({
@@ -25,6 +38,9 @@ const configSchema = z
       .default(3000),
     DATABASE_URL: z
       .url({ protocol: /^postgres(ql)?$/, error: 'Database URL should be a valid Postgres connection string.' }),
+    LOG_LEVEL: z
+      .enum(logLevels, `Log level can be one of the "pino" values: ${logLevels.join(', ')}`)
+      .default('info'),
   })
   .transform(env => ({
     appName: env.APP_NAME,
@@ -32,6 +48,7 @@ const configSchema = z
     host: env.HOST,
     port: env.PORT,
     databaseURL: env.DATABASE_URL,
+    logLevel: env.LOG_LEVEL,
   }));
 
 const { data, error } = configSchema.safeParse(process.env);
