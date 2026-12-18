@@ -41,6 +41,13 @@ const configSchema = z
     LOG_LEVEL: z
       .enum(logLevels, `Log level can be one of the "pino" values: ${logLevels.join(', ')}`)
       .default('info'),
+    SHUTDOWN_TIMEOUT_MS: z
+      .coerce
+      .number('Shutdown timeout must be a number.')
+      .min(1_000, 'Shutdown timeout cannot be less than 1 000 ms.')
+      .max(25_000, 'Shutdown timeout cannot be more than 25 000 ms.')
+      .int('Shutdown timeout must be an integer value.')
+      .default(8_000),
   })
   .transform(env => ({
     appName: env.APP_NAME,
@@ -49,6 +56,7 @@ const configSchema = z
     port: env.PORT,
     databaseURL: env.DATABASE_URL,
     logLevel: env.LOG_LEVEL,
+    shutdownTimeoutMs: env.SHUTDOWN_TIMEOUT_MS,
   }));
 
 const { data, error } = configSchema.safeParse(process.env);
