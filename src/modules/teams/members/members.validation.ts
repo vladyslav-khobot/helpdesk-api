@@ -1,7 +1,7 @@
 import type { ZodSafeParseResult } from 'zod';
 import * as z from 'zod';
 
-import { emailSchema } from '#shared/validation.ts';
+import { emailSchema } from '#shared/schemas.ts';
 
 import type { TTeamRole } from '../teams.types.ts';
 

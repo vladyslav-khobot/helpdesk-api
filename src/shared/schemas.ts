@@ -6,3 +6,10 @@ export const emailSchema = z
   .toLowerCase()
   .max(254)
   .pipe(z.email());
+
+export const errorSchema = z.object({
+  error: z.object({
+    code: z.string(),
+    message: z.string(),
+  }),
+}).meta({ id: 'Error' });
