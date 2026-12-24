@@ -4,7 +4,8 @@
   "description": "Backend API for a team support platform. Built with TypeScript, Node.js and PostgreSQL.",
   "main": "index.js",
   "scripts": {
-    "start": "node --env-file=.env src/main.ts",
+    "start": "node src/main.ts",
+    "dev": "node --env-file=.env src/main.ts | pino-pretty",
     "check-types": "tsc --noEmit",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
@@ -39,7 +40,7 @@
     "@types/supertest": "^7.2.1",
     "eslint": "^10.14.0",
     "eslint-plugin-unused-imports": "^4.4.1",
-    "node-pg-migrate": "^9.0.0",
+    "pino-pretty": "^13.2.0",
     "supertest": "^7.3.2",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.72.1",
@@ -48,7 +49,9 @@
   "dependencies": {
     "cookie-parser": "^1.4.7",
     "express": "^5.3.0",
+    "node-pg-migrate": "^9.0.1",
     "pg": "^8.23.1",
+    "pino": "^10.4.0",
     "zod": "^4.6.7"
   },
   "imports": {

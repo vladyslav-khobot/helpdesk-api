@@ -1,2 +1,9 @@
 **/*.test.ts
 src/tests/
+node_modules
+.git
+.github
+.idea
+.learning
+.env*
+*.txt

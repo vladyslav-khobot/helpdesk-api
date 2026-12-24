@@ -81,6 +81,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres_test
+      LOG_LEVEL: silent
     services:
       postgres:
         image: postgres:18.7

@@ -4,4 +4,4 @@ dist/
 .env.test
 .idea
 .learning/
-cookies.txt
+*.txt

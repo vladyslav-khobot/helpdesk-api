@@ -1,9 +1,11 @@
 import type { PoolClient } from 'pg';
 
+import { logger } from '#logger.ts';
+
 import { pool } from './pool.ts';
 
 const onClientError = (err: Error) => {
-  console.error('Unexpected error on database client', err);
+  logger.error({ err }, 'unexpected error on database client');
 };
 
 export const withTransaction = async <T>(
@@ -23,7 +25,7 @@ export const withTransaction = async <T>(
     try {
       await client.query('ROLLBACK');
     } catch (err) {
-      console.error('Transaction rollback error:', err);
+      logger.error({ err }, 'transaction rollback error');
     }
     throw error;
   } finally {
