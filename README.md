@@ -9,7 +9,10 @@
 - clone the repository
 - install dependencies (`npm i`)
 - create `.env` file in the root project folder and fill the variables. See `.env.example` as a sample
-- run `npm run start`
+- start the database and apply migrations (see [First run](#first-run))
+- run `npm run dev`
+
+`npm run dev` reads `.env` and prints readable logs. `npm run start` is the production command: it takes variables only from the environment and prints logs as JSON.
 
 ---
 
@@ -21,7 +24,12 @@
 #### Environment variables
 - APP_NAME: your app name
 - APP_ENV: current execution environment (`development`, `rc`, `prod`)
-- PORT: port which server will listen to
+- HOST: network interface to listen on (`0.0.0.0` by default). Use `127.0.0.1` locally
+- PORT: port which server will listen to (`3000` by default)
+- LOG_LEVEL: `trace`, `debug`, `info`, `warn`, `error`, `fatal` or `silent` (`info` by default)
+- SHUTDOWN_TIMEOUT_MS: max time to finish active requests on shutdown, from `1000` to `25000` ms (`8000` by default). Must be less than the platform kill timeout
+
+The session cookie gets the `Secure` flag in every environment except `development`.
 
 ##### Runtime errors
 If one of required environment variables is passed with invalid value - application won't run and will throw the error with the issue description. For example:
@@ -64,7 +72,27 @@ If you would like to update one of `POSTGRES_` variables after the docker volume
 For the first application run, you have to call the next scripts to up connection and prefill the database:
 - `npm run db:up`
 - `npm run db:reset` - reset and apply again all migrations, and seeds the database with mock data. **DANGER** - removes all existing data!
-- `npm run start`
+- `npm run dev`
+
+---
+
+### Docker image
+The image contains only production dependencies, the source code and migrations. The app runs as the non-root `node` user.
+
+Build the image:
+```bash
+docker build -t helpdesk-api:local .
+```
+
+Run it with the local database (`npm run db:up`):
+```bash
+docker run --rm --name helpdesk -p 3000:3000 -e APP_ENV=prod -e DATABASE_URL=postgresql://helpdesk:helpdesk@host.docker.internal:5432/helpdesk helpdesk-api:local
+```
+
+Secrets are never stored in the image: pass them as environment variables.
+
+#### Graceful shutdown
+On `SIGTERM` or `SIGINT` the app stops accepting new connections, finishes active requests, closes the database pool and exits with code `0`. If it takes longer than `SHUTDOWN_TIMEOUT_MS`, the app exits with code `1`.
 
 ---
 
@@ -133,6 +161,40 @@ Example:
 ```
 
 Testing: `curl -i http://127.0.0.1:3000/health`
+
+This check doesn't use the database: it only shows that the process is alive.
+
+#### Readiness check
+Method: `GET`
+
+URL: `{{HOST_NAME}}/health/ready` (f.e. `http://127.0.0.1:3000/health/ready`)
+
+Shows if the app can process requests: checks the database connection with a 2 seconds timeout.
+
+Response: 200, `JSON`
+```
+{
+  "status": "ok",
+  "checks": { "database": "ok" }
+}
+```
+
+Response: 503, the database is not available:
+```
+{
+  "status": "unavailable",
+  "checks": { "database": "error" }
+}
+```
+
+Response: 503, the app is shutting down:
+```
+{
+  "status": "shutting_down"
+}
+```
+
+Testing: `curl -i http://127.0.0.1:3000/health/ready`
 
 ---
 
@@ -1368,8 +1430,15 @@ Notes:
 ---
 
 ### Logging and unknown requests processing
-Every API call is logged in the next format: `[METHOD] /route`.
-For example: `GET /health`.
+Logs are written to stdout as JSON, one line per event. Every request is logged once, after the response is sent:
+```json
+{"level":30,"time":1798108563441,"service":"Helpdesk API","env":"prod","reqId":"adee9037-f74d-420e-831e-ece9da9df296","method":"GET","path":"/health/ready","status":200,"durationMs":14.4,"msg":"request completed"}
+```
+- `userId` is added for authorized requests;
+- responses with status `5xx` are logged with the `error` level, all others with `info`;
+- passwords, cookies and database error details are redacted.
+
+Every response has the `X-Request-Id` header, use it to find all logs of the request. The client can pass its own id in the same request header (1-128 characters: letters, digits, `-` and `_`), otherwise a UUID is generated.
 
 If an endpoint with the passed URL doesn't exist, the service will return `404` status with the next response:
 ```
