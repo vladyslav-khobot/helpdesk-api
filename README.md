@@ -1,6 +1,10 @@
 # Helpdesk-API
 ## Backend API for a team support platform. Built with TypeScript, Node.js and PostgreSQL.
 
+**Live API:** https://helpdesk-api-t26o.onrender.com (try [/health/ready](https://helpdesk-api-t26o.onrender.com/health/ready))
+
+It runs on free Render and Neon plans, so the first request after a pause can take about a minute.
+
 ### Requirements
 - Node.js: `v.24.x.x` or higher
 - filled `.env` (see `.env.example`)
