@@ -1,9 +1,7 @@
 import type { ZodSafeParseResult } from 'zod';
-import * as z from 'zod';
+import type * as z from 'zod';
 
-const createCommentSchema = z.object({
-  body: z.string('Comment body is required').trim().min(1),
-}, 'Request must be a valid JSON object.');
+import { createCommentSchema } from './comments.schemas.ts';
 
 type TCreateCommentData = z.infer<typeof createCommentSchema>;
 

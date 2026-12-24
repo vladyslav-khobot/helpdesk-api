@@ -1,8 +1,8 @@
 import * as z from 'zod';
 import type { ZodOpenApiPathsObject } from 'zod-openapi';
 
+import { errorResponse, jsonBody, jsonResponse, validationErrorResponse } from '#docs/helpers.ts';
 import { userSchema } from '#modules/users/users.schemas.ts';
-import { errorSchema } from '#shared/schemas.ts';
 
 import { logInSchema } from './auth.schemas.ts';
 
@@ -11,44 +11,27 @@ export const authPaths: ZodOpenApiPathsObject = {
     post: {
       tags: ['Auth'],
       summary: 'Log in',
+      description: 'Creates a session for 7 days and sets it in the HttpOnly `sid` cookie.',
       security: [],
-      requestBody: {
-        required: true,
-        content: {
-          'application/json': {
-            schema: logInSchema,
-            example: {
-              email: 'demo@example.com',
-              password: 'demo-password-12345',
-            },
-          },
-        },
-      },
+      requestBody: jsonBody(logInSchema, {
+        email: 'demo@example.com',
+        password: 'demo-password-12345',
+      }),
       responses: {
-        200: {
-          description: 'User is logged in',
-          content: {
-            'application/json': {
-              schema: z.object({ data: userSchema }),
-            },
-          },
-        },
-        400: {
-          description: 'Invalid request body',
-          content: {
-            'application/json': {
-              schema: errorSchema,
-            },
-          },
-        },
-        401: {
-          description: 'User is not logged in',
-          content: {
-            'application/json': {
-              schema: errorSchema,
-            },
-          },
-        },
+        200: jsonResponse('The user is logged in', z.object({ data: userSchema })),
+        400: validationErrorResponse('Invalid request body'),
+        401: errorResponse('`INVALID_CREDENTIALS`: wrong email or password'),
+      },
+    },
+  },
+  '/auth/logout': {
+    post: {
+      tags: ['Auth'],
+      summary: 'Log out',
+      description: 'Removes the current session. Also returns `204` when the user is not logged in.',
+      security: [],
+      responses: {
+        204: { description: 'The user is logged out' },
       },
     },
   },
@@ -57,22 +40,8 @@ export const authPaths: ZodOpenApiPathsObject = {
       tags: ['Auth'],
       summary: 'Get the current user',
       responses: {
-        200: {
-          description: 'User is authorized',
-          content: {
-            'application/json': {
-              schema: z.object({ data: userSchema }),
-            },
-          },
-        },
-        401: {
-          description: 'User is not authorized',
-          content: {
-            'application/json': {
-              schema: errorSchema,
-            },
-          },
-        },
+        200: jsonResponse('The current user', z.object({ data: userSchema })),
+        401: errorResponse('`UNAUTHORIZED`: the user is not logged in'),
       },
     },
   },
