@@ -106,3 +106,30 @@ jobs:
         run: npm ci
       - name: Run tests
         run: npm run test
+
+  deploy:
+    name: Deploy service
+    needs: [check-types, lint, check-migrations, tests]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: helpdesk
+      cancel-in-progress: false
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '26.10.0'
+          cache: 'npm'
+      - name: Install dependencies
+        run: npm ci
+      - name: Apply migrations
+        env:
+          DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+        run: npm run db:migrate -- up
+      - name: Trigger Render deploy
+        env:
+          HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: curl -fsS -X POST "$HOOK_URL"
