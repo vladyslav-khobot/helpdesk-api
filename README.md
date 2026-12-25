@@ -6,7 +6,13 @@ Backend API for a team support platform: users work in teams, create tickets, as
 
 **Status:** in development. The core features are ready and deployed, see the [roadmap](#roadmap).
 
-**Try it:** [interactive API docs](https://helpdesk-api-t26o.onrender.com/docs). The service runs on free plans, so the first request after a pause can take about a minute.
+**Try it:** open the [interactive API docs](https://helpdesk-api-t26o.onrender.com/docs) and run `POST /auth/login` with the demo account:
+
+```
+demo@example.com / demo-password-12345
+```
+
+Feel free to change anything: the demo data is restored every day. The service runs on free plans, so the first request after a pause can take about a minute.
 
 ## Stack
 

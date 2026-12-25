@@ -21,6 +21,12 @@ The app runs on Render, the database on Neon. Every push to `main` starts the CI
 
 If a step fails, the next ones do not run. Migrations are applied while the old version still works, so they must be compatible with it.
 
+## Demo data
+
+The `Reset demo data` workflow restores the [demo data](database.md#demo-data) in production every day at 03:00 UTC. It can also be started by hand: **Actions → Reset demo data → Run workflow**.
+
+The script deletes the demo user, the demo team and the teams where the demo user is the only owner, then runs `db/seed.sql`. Everything happens in one transaction, so an error leaves the old data in place. The reset and the deploy never run at the same time.
+
 ## Health checks
 
 - `GET /health`: the process is alive. It does not use the database.

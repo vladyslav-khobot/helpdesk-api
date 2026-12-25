@@ -12,6 +12,7 @@ PostgreSQL 18, locally in Docker Compose. The schema is changed only by SQL migr
 | `npm run db:psql` | open `psql` |
 | `npm run db:migrate -- up` | apply new migrations, `-- down` rolls back the last one |
 | `npm run db:seed` | add demo data |
+| `npm run db:reset-demo` | restore only the demo data, other users and teams stay |
 | `npm run db:reset` | **deletes all data**, applies migrations again and adds demo data |
 | `npm run db:migrate:test`, `npm run db:reset:test` | the same for the test database from `.env.test` |
 
