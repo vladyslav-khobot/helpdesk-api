@@ -5,3 +5,4 @@ dist/
 .idea
 .learning/
 *.txt
+.DS_Store

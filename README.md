@@ -1,5 +1,7 @@
 # Helpdesk API
 
+![Helpdesk API: backend for team support with teams, roles, tickets, assignees and comments](docs/images/banner.png)
+
 [![CI](https://github.com/vladyslav-khobot/helpdesk-api/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/vladyslav-khobot/helpdesk-api/actions/workflows/ci.yml)
 
 Backend API for a team support platform: users work in teams, create tickets, assign and discuss them.
@@ -14,6 +16,8 @@ demo@example.com / demo-password-12345
 
 Feel free to change anything: the demo data is restored every day. The service runs on free plans, so the first request after a pause can take about a minute.
 
+![Log in with the demo account, find open tickets and create a new one in the API docs](docs/images/demo.gif)
+
 ## Stack
 
 TypeScript · Node.js · Express 5 · PostgreSQL 18 · Zod · Vitest · Docker · GitHub Actions · Render · Neon
@@ -27,6 +31,24 @@ TypeScript · Node.js · Express 5 · PostgreSQL 18 · Zod · Vitest · Docker �
 - **Docs that match the code.** The OpenAPI document is generated from the same Zod schemas that validate requests, and tests compare it with real responses.
 - **Tests on a real database.** API tests run against PostgreSQL, both locally and in CI.
 - **Automatic deploy.** After the checks pass on `main`, CI applies migrations and deploys the Docker image. The app has structured logs, a readiness check and graceful shutdown.
+
+## How it works
+
+```mermaid
+flowchart TB
+  ci["GitHub Actions"] -->|"deploy"| api
+  ci -->|"migrations"| db[("PostgreSQL on Neon")]
+  client["Client or /docs page"] -->|"HTTPS + session cookie"| api
+
+  subgraph api["Express API on Render"]
+    direction LR
+    auth["Session"] --> member["Team membership"] --> zod["Zod validation"] --> sql["SQL queries"]
+  end
+
+  api --> db
+```
+
+The database schema is described in [Database](docs/database.md#schema).
 
 ## Quick start
 

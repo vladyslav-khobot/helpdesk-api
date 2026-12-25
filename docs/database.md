@@ -2,6 +2,58 @@
 
 PostgreSQL 18, locally in Docker Compose. The schema is changed only by SQL migrations from `db/migrations`.
 
+## Schema
+
+```mermaid
+erDiagram
+  users ||--o{ sessions : "logs in"
+  users ||--o{ team_members : "joins"
+  teams ||--|{ team_members : "has"
+  teams ||--o{ tickets : "owns"
+  team_members |o--o{ tickets : "is assigned to"
+  tickets ||--o{ ticket_comments : "has"
+
+  users {
+    uuid id PK
+    text email UK
+    text password_hash
+  }
+  sessions {
+    uuid id PK
+    uuid user_id FK
+    bytea token_hash UK
+    timestamptz expires_at
+  }
+  teams {
+    uuid id PK
+    text name
+  }
+  team_members {
+    uuid team_id PK, FK
+    uuid user_id PK, FK
+    text role "owner | member"
+  }
+  tickets {
+    uuid id PK
+    uuid team_id FK
+    uuid author_id FK
+    uuid assignee_id FK
+    text title
+    text description
+    text status "open | in_progress | closed"
+    text priority "low | medium | high"
+  }
+  ticket_comments {
+    uuid id PK
+    uuid ticket_id FK
+    uuid author_id FK
+    text body
+  }
+```
+
+- An assignee is linked to `team_members`, not to `users`: the foreign key `(team_id, assignee_id)` allows only members of the ticket's team.
+- `author_id` in `tickets` and `ticket_comments` refers to `users`. These links and the `created_at` / `updated_at` columns are left out to keep the diagram simple.
+
 ## Scripts
 
 | Script | Purpose |
