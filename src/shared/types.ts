@@ -1,6 +1,5 @@
 interface IAppInfo {
   name: string;
-  environment: string;
   nodeVersion: string;
   pid: number;
 }

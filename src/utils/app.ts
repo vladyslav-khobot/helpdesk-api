@@ -5,7 +5,6 @@ export const getAppInfo = (): IAppInfo => {
 
   return {
     name: config.appName,
-    environment: config.appEnv,
     nodeVersion: process.version,
     pid: process.pid,
   };

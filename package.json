@@ -2,7 +2,6 @@
   "name": "helpdesk-api",
   "version": "1.0.0",
   "description": "Backend API for a team support platform. Built with TypeScript, Node.js and PostgreSQL.",
-  "main": "index.js",
   "scripts": {
     "start": "node src/main.ts",
     "dev": "node --env-file=.env src/main.ts | pino-pretty",

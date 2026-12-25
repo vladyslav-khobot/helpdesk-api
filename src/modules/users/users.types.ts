@@ -1,5 +1,3 @@
-import type { ICursor } from '#shared/types.ts';
-
 interface IUserRow {
   id: string;
   email: string;
@@ -14,16 +12,6 @@ interface IUser {
   updatedAt: Date;
 }
 
-interface IUserListResponse {
-  items: IUser[];
-  hasMore: boolean;
-}
-
-interface IUserListFilter {
-  limit: number;
-  cursor?: ICursor;
-}
-
 interface IModifyUserPayload {
   email: string;
   passwordHash: string;
@@ -32,7 +20,5 @@ interface IModifyUserPayload {
 export type {
   IUserRow,
   IUser,
-  IUserListResponse,
-  IUserListFilter,
   IModifyUserPayload,
 };

@@ -8,7 +8,3 @@ export const adaptUserFromRow = (row: IUserRow): IUser => {
     updatedAt: row.updated_at,
   };
 };
-
-export const adaptUsersFromRows = (rows: IUserRow[]): IUser[] => {
-  return rows.map(row => adaptUserFromRow(row));
-};
