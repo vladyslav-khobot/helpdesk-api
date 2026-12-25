@@ -10,12 +10,3 @@ export const sendTeamNotFound = (res: Response) => {
     },
   } satisfies IError);
 };
-
-export const sendMemberNotFound = (res: Response) => {
-  res.status(404).json({
-    error: {
-      code: 'MEMBER_NOT_FOUND',
-      message: 'Team member is not found.',
-    },
-  } satisfies IError);
-};

@@ -38,7 +38,5 @@ usersRouter.post('/', async (req, res) => {
 
   res
     .status(201)
-    // TODO: uncomment when authorization is implemented
-    // .location(`/users/${newUser.id}`)
     .json({ data: newUser });
 });
