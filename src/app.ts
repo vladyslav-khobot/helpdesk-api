@@ -1,5 +1,8 @@
 import express from 'express';
 import cookieParser from 'cookie-parser';
+import swaggerUi from 'swagger-ui-express';
+
+import { openApiDocument } from '#docs/document.ts';
 
 import { errorHandler } from '#middlewares/errorHandler.ts';
 import { notFoundHandler } from '#middlewares/notFound.ts';
@@ -27,6 +30,8 @@ app.use('/auth', authRouter);
 app.use('/users', usersRouter);
 
 app.use('/teams', requireAuth, teamsRouter);
+
+app.use('/docs', swaggerUi.serve, swaggerUi.setup(openApiDocument));
 
 app.use(notFoundHandler);
 

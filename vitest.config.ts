@@ -2,7 +2,7 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'db/**/*.test.ts'],
     globalSetup: ['src/tests/global-setup.ts'],
     setupFiles: ['src/tests/setup.ts'],
 

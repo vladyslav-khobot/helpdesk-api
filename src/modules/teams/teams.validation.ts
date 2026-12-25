@@ -1,9 +1,7 @@
 import type { ZodSafeParseResult } from 'zod';
-import * as z from 'zod';
+import type * as z from 'zod';
 
-const createTeamSchema = z.object({
-  name: z.string('Team name is required').trim().min(1).max(100),
-}, 'Request must be a valid JSON object.');
+import { createTeamSchema } from './teams.schemas.ts';
 
 type TCreateTeamData = z.infer<typeof createTeamSchema>;
 
